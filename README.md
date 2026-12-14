@@ -31,3 +31,12 @@ Không cần biến môi trường nào.
 Nhạc nền là giai điệu hmdz tự soạn, phát bằng 21 nốt đàn thu sẵn trong thư mục `piano/`.
 Các nốt này lấy từ bộ Salamander Grand Piano của Alexander Holm (đàn Yamaha C5),
 giấy phép CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+
+## Nhạc nền chung của trang
+
+Trong hộp "Nhạc nền", chủ trang có thể tải một file nhạc (mp3, m4a, aac, ogg, wav, webm, flac; tối đa 30 MB) lên làm nhạc nền cho mọi người.
+
+- File được lưu trong kho Vercel Blob nối với dự án (biến môi trường `BLOB_READ_WRITE_TOKEN`), thư mục `nhac/`. Hàm `api/nhac.js` lo việc kiểm tra mã, cấp vé tải và báo bài đang dùng; `tai-len.js` là thư viện `@vercel/blob/client` đóng gói sẵn cho trình duyệt.
+- Lần đầu tải nhạc, trang yêu cầu đặt một mã bí mật (ít nhất 8 ký tự). Mã không được lưu ở đâu; kho chỉ giữ dấu vân tay scrypt của mã trong thư mục `quan-tri/`.
+- Quên mã: vào Vercel, mục Storage, mở kho `hmgame-nhac`, xoá file trong thư mục `quan-tri/`, rồi đặt mã mới trên trang.
+- Chưa có bài nào thì trang phát bản piano có sẵn.
