@@ -53,6 +53,7 @@ header,main,footer{position:relative;z-index:1}
 .sound i::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#e3e9ff;transition:translate .15s,background .15s}
 .sound[aria-checked="true"] i{background:var(--glow);border-color:var(--glow)}
 .sound[aria-checked="true"] i::after{translate:20px 0;background:var(--text)}
+@media (max-width:520px){.top nav a,.sound,.navbtn{padding:6px 9px;font-size:14.5px}.sound{gap:6px;margin-left:0;padding-right:6px}.sound i{width:38px;height:22px}.sound i::after{width:13px;height:13px}.sound[aria-checked="true"] i::after{translate:16px 0}}
 @media (prefers-reduced-motion:reduce){.sound i,.sound i::after{transition:none}}
 </style>
 <header class="top">
@@ -64,8 +65,9 @@ header,main,footer{position:relative;z-index:1}
     <a href="#tro-choi">Tủ trò chơi</a>
     <a href="#phong">Rủ bạn</a>
     <a href="#ky-luc">Kỷ lục</a>
-    <button class="navbtn" id="nhac-open" type="button">Nhạc nền</button>
-    <button class="sound" id="sound" type="button" role="switch" aria-checked="false">Âm thanh<i aria-hidden="true"></i></button>
+    <button class="navbtn" id="nhac-open" type="button">Đổi nhạc</button>
+    <button class="sound" id="sound" type="button" role="switch" aria-checked="false">Nhạc<i aria-hidden="true"></i></button>
+    <button class="sound" id="fx" type="button" role="switch" aria-checked="false">Tiếng bấm<i aria-hidden="true"></i></button>
   </nav>
 </header>
 
@@ -210,7 +212,7 @@ button.peg{cursor:pointer}
 .goban button:focus-visible{outline-offset:-2px}
 </style>
 <dialog class="sheet" id="nhac" aria-labelledby="nhac-t">
-  <h2 id="nhac-t">Nhạc nền</h2>
+  <h2 id="nhac-t">Đổi nhạc nền</h2>
   <p id="nhac-now" role="status"></p>
   <div id="nhac-chu" hidden>
     <p class="note">Bài tải lên được lưu trên trang và phát cho tất cả mọi người mở hmdz, ở máy nào cũng vậy, cho tới khi có người đổi bài khác.</p>
@@ -250,7 +252,7 @@ function askNumber(id,label,onsubmit,attrs){
 }
 
 /* ---------- âm thanh: tiếng đàn piano tổng hợp bằng Web Audio, kèm một bản nhạc nền tự soạn ---------- */
-let soundOn=false,actx=null,bus=null,musBus=null,pwave=null;
+let soundOn=false,actx=null,bus=null,musBus=null,pwave=null,fxBus=null,fxRoom=null;
 function audio(){
   if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();
   if(!bus){
@@ -259,7 +261,9 @@ function audio(){
     /* tiếng vang phòng nhỏ; dùng bộ số ngẫu nhiên riêng để không đụng tới Math.random của các ván thi cùng đề */
     const len=a.sampleRate*1.7|0,ir=a.createBuffer(2,len,a.sampleRate);let s=20240607;
     for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++){s=(s*1664525+1013904223)>>>0;d[i]=(s/2147483648-1)*Math.pow(1-i/len,2.8)}}
-    const cv=a.createConvolver(),wet=a.createGain();cv.buffer=ir;wet.gain.value=.2;bus.connect(cv);cv.connect(wet);wet.connect(comp);
+    const cv=a.createConvolver(),wet=a.createGain();cv.buffer=ir;wet.gain.value=.2;bus.connect(cv);cv.connect(wet);wet.connect(comp);fxRoom=a.createGain();fxRoom.gain.value=.45;fxRoom.connect(cv);
+    /* tiếng bấm đi đường riêng, không qua bộ nén, để tiếng đầu tiên sau khi mở trang không bị nhỏ */
+    fxBus=a.createGain();fxBus.gain.value=.5;fxBus.connect(a.destination);
     musBus=a.createGain();musBus.gain.value=0;musBus.connect(bus);
     const im=new Float32Array([0,1,.44,.2,.1,.05,.022,.01]);pwave=a.createPeriodicWave(new Float32Array(im.length),im);
   }
@@ -294,8 +298,25 @@ function tone(f,t,dur,vel,out){
   lp.connect(env);env.connect(rel);rel.connect(out||bus);
 }
 const hz=m=>440*Math.pow(2,(m-69)/12);
-function beep(f=440,d=.1){if(!soundOn)return;try{const a=audio();tone(f,a.currentTime+.005,Math.max(d,.12),.3)}catch(e){}}
-const sfx={tap:()=>beep(hz(86),.1),good:()=>{if(!soundOn)return;try{const a=audio(),t=a.currentTime+.005;[81,86,89].forEach((m,i)=>tone(hz(m),t+i*.085,.3,.28))}catch(e){}},bad:()=>{if(!soundOn)return;try{const a=audio(),t=a.currentTime+.005;tone(hz(50),t,.3,.3);tone(hz(44),t+.02,.35,.3)}catch(e){}}};
+/* Tiếng bấm có công tắc riêng (fxOn), không phụ thuộc nhạc nền. */
+let fxOn=false,popN=0;
+function beep(f=440,d=.1){if(!fxOn)return;try{const a=audio();tone(f,a.currentTime+.005,Math.max(d,.12),.3)}catch(e){}}
+/* tiếng "póc" như bong bóng: một nốt sin vút nhanh từ f0 tới f1 rồi tắt ngay */
+function pop(t,f0,f1,len,vel){
+  const a=actx,o=a.createOscillator(),o2=a.createOscillator(),g=a.createGain(),g2=a.createGain();
+  o.type='sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len*.6);
+  o2.type='triangle';o2.frequency.setValueAtTime(f0*2,t);o2.frequency.exponentialRampToValueAtTime(f1*2,t+len*.6);g2.gain.value=.16;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vel,t+.004);g.gain.exponentialRampToValueAtTime(.0008,t+len);
+  o.connect(g);o2.connect(g2);g2.connect(g);g.connect(fxBus);g.connect(fxRoom);o.start(t);o2.start(t);o.stop(t+len+.02);o2.stop(t+len+.02);
+}
+const sfx={
+  /* bấm nút: một tiếng póc vút lên, mỗi lần lệch cao độ một chút cho đỡ đều đều */
+  tap(){if(!fxOn)return;try{const a=audio(),k=[1,1.12,.94,1.06,1.19,.89][popN++%6];pop(a.currentTime+.012,620*k,1280*k,.1,.5)}catch(e){}},
+  /* làm đúng, thắng: ba tiếng póc leo dần lên */
+  good(){if(!fxOn)return;try{const a=audio(),t=a.currentTime+.012;[[660,990],[830,1250],[1050,1760]].forEach(([x,y],i)=>pop(t+i*.075,x,y,.11,.42))}catch(e){}},
+  /* làm sai, thua: một tiếng "bụp" trầm tụt xuống */
+  bad(){if(!fxOn)return;try{const a=audio(),t=a.currentTime+.012;pop(t,330,150,.2,.5);pop(t+.11,250,110,.24,.4)}catch(e){}}
+};
 
 /* Nhạc nền "Nắng qua kẽ lá": giai điệu hmdz tự soạn, giọng Rê thứ, giai điệu chạy ở quãng cao,
    tay trái rải hợp âm rộng có giữ pê-đan. 20 ô nhịp 4/4, lặp vòng.
@@ -410,7 +431,11 @@ function musicStop(){
 }
 try{soundOn=localStorage.getItem('domdom-am')==='1'}catch(e){}
 $('#sound').setAttribute('aria-checked',soundOn);
-$('#sound').addEventListener('click',()=>{setSound(!soundOn);if(soundOn)sfx.tap()});
+$('#sound').addEventListener('click',()=>setSound(!soundOn));
+/* công tắc tiếng bấm: ai chưa chọn bao giờ thì đi theo công tắc nhạc như trước đây */
+try{const v=localStorage.getItem('domdom-fx');fxOn=v===null?soundOn:v==='1'}catch(e){}
+$('#fx').setAttribute('aria-checked',fxOn);
+$('#fx').addEventListener('click',()=>{fxOn=!fxOn;$('#fx').setAttribute('aria-checked',fxOn);try{localStorage.setItem('domdom-fx',fxOn?'1':'0')}catch(x){}sfx.tap()});
 site.ready=siteLoad().catch(()=>{site.api=false}).then(()=>{site.known=true;siteShow();if(soundOn&&music.on&&site.url)wakeMusic()});
 $('#nhac-open').addEventListener('click',()=>{siteSay('');siteShow();const d=$('#nhac');if(d.showModal)d.showModal();else d.setAttribute('open','');siteLoad(true).catch(()=>{})});
 $('#nhac-close').addEventListener('click',()=>{const d=$('#nhac');if(d.close)d.close();else d.removeAttribute('open')});

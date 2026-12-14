@@ -34,7 +34,7 @@ giấy phép CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 
 ## Nhạc nền chung của trang
 
-Trong hộp "Nhạc nền", ai mở trang cũng có thể tải một file nhạc (mp3, m4a, aac, ogg, wav, webm, flac; tối đa 30 MB) lên làm nhạc nền cho mọi người. Không cần mã hay tài khoản.
+Trong hộp "Đổi nhạc", ai mở trang cũng có thể tải một file nhạc (mp3, m4a, aac, ogg, wav, webm, flac; tối đa 30 MB) lên làm nhạc nền cho mọi người. Không cần mã hay tài khoản.
 
 - File được lưu trong kho Vercel Blob nối với dự án (biến môi trường `BLOB_READ_WRITE_TOKEN`), thư mục `nhac/`. Hàm `api/nhac.js` cấp vé tải và báo bài đang dùng; `tai-len.js` là thư viện `@vercel/blob/client` đóng gói sẵn cho trình duyệt.
 - Kho chỉ giữ bài mới nhất: tải bài mới thì bài cũ bị xoá.
