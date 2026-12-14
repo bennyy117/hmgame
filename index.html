@@ -145,6 +145,8 @@ footer a{margin:0 8px;font-weight:800;color:#e3e9ff}
 .btn:hover:not(:disabled){background:var(--surface-2)}
 .btn:active:not(:disabled){translate:0 3px;box-shadow:none}
 .btn.primary{background:var(--glow)}
+.seat-act{display:inline-flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.btn.kick{font-size:13px;padding:2px 11px;box-shadow:0 2px 0 var(--text)}
 .btn.primary:hover:not(:disabled){background:color-mix(in srgb,var(--glow) 80%,#fff)}
 .btn:disabled{opacity:.42;cursor:default;box-shadow:none}
 .seg{display:inline-flex;border:2px solid var(--text);border-radius:999px;padding:3px;background:var(--surface)}
@@ -223,19 +225,88 @@ function askNumber(id,label,onsubmit,attrs){
   return h('form',{class:'ask-num',onsubmit:e=>{e.preventDefault();if(inp.value==='')return;onsubmit(Number(inp.value))}},inp,h('button',{class:'btn primary',type:'submit'},'Trả lời'));
 }
 
-/* ---------- âm thanh ---------- */
-let soundOn=false,actx=null;
-function beep(f=440,d=.1,type='sine'){
-  if(!soundOn)return;
-  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();
-    const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;
-    o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
-    o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+d);}catch(e){}
+/* ---------- âm thanh: tiếng đàn piano tổng hợp bằng Web Audio, kèm một bản nhạc nền tự soạn ---------- */
+let soundOn=false,actx=null,bus=null,musBus=null,pwave=null;
+function audio(){
+  if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();
+  if(!bus){
+    const a=actx,comp=a.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;comp.connect(a.destination);
+    bus=a.createGain();bus.gain.value=.55;bus.connect(comp);
+    /* tiếng vang phòng nhỏ; dùng bộ số ngẫu nhiên riêng để không đụng tới Math.random của các ván thi cùng đề */
+    const len=a.sampleRate*1.7|0,ir=a.createBuffer(2,len,a.sampleRate);let s=20240607;
+    for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++){s=(s*1664525+1013904223)>>>0;d[i]=(s/2147483648-1)*Math.pow(1-i/len,2.8)}}
+    const cv=a.createConvolver(),wet=a.createGain();cv.buffer=ir;wet.gain.value=.2;bus.connect(cv);cv.connect(wet);wet.connect(comp);
+    musBus=a.createGain();musBus.gain.value=0;musBus.connect(bus);
+    const im=new Float32Array([0,1,.44,.2,.1,.05,.022,.01]);pwave=a.createPeriodicWave(new Float32Array(im.length),im);
+  }
+  if(actx.state==='suspended'&&actx.resume)actx.resume();
+  return actx;
 }
-const sfx={tap:()=>beep(520,.06),good:()=>{beep(660,.1);setTimeout(()=>beep(880,.16),90)},bad:()=>beep(160,.25,'triangle')};
+/* một nốt đàn: gõ nhanh, ngân tắt dần (nốt trầm ngân lâu hơn), nhả phím thì tắt hẳn */
+function tone(f,t,dur,vel,out){
+  const a=actx,env=a.createGain(),rel=a.createGain(),lp=a.createBiquadFilter(),tau=Math.max(.28,Math.min(1.5,150/f)),end=t+dur+.35;
+  lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(9000,f*5+1800*vel),t);lp.frequency.setTargetAtTime(Math.max(700,f*1.6),t+.02,tau*.7);
+  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(vel,t+.006);env.gain.setTargetAtTime(vel*.04,t+.006,tau);
+  rel.gain.setValueAtTime(1,t+dur);rel.gain.linearRampToValueAtTime(0,end);
+  for(const cents of[-2.5,3]){const o=a.createOscillator();o.setPeriodicWave(pwave);o.frequency.value=f;o.detune.value=cents;o.connect(lp);o.start(t);o.stop(end+.05)}
+  lp.connect(env);env.connect(rel);rel.connect(out||bus);
+}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function beep(f=440,d=.1){if(!soundOn)return;try{const a=audio();tone(f,a.currentTime+.005,Math.max(d,.12),.5)}catch(e){}}
+const sfx={tap:()=>beep(hz(86),.1),good:()=>{if(!soundOn)return;try{const a=audio(),t=a.currentTime+.005;[79,83,86].forEach((m,i)=>tone(hz(m),t+i*.085,.3,.5))}catch(e){}},bad:()=>{if(!soundOn)return;try{const a=audio(),t=a.currentTime+.005;tone(hz(51),t,.3,.5);tone(hz(45),t+.02,.35,.5)}catch(e){}}};
+
+/* Nhạc nền "Bé bông đi dạo": giai điệu hmdz tự soạn, giọng Son trưởng, 16 ô nhịp 4/4, lặp vòng.
+   SONG là danh sách nốt {b: phách bắt đầu, m: số nốt MIDI, d: độ dài tính bằng phách, v: độ mạnh}. */
+const BPM=76,SONG=(function(){
+  const ev=[],CH={G:[43,50,59,55],Em:[40,47,55,52],C:[48,55,64,60],D:[50,57,66,62],Am:[45,52,60,57],Gb:[47,50,55,59]};
+  const bars=[
+    ['G', [[74,1],[71,.5],[74,.5],[76,1],[74,1]]],
+    ['Em',[[71,1],[67,.5],[71,.5],[69,2]]],
+    ['C', [[76,1],[72,.5],[76,.5],[79,1],[76,1]]],
+    ['D', [[74,1.5],[76,.5],[74,.5],[69,.5],[69,1]]],
+    ['G', [[74,1],[71,.5],[74,.5],[79,1],[78,1]]],
+    ['Em',[[76,1],[74,.5],[71,.5],[67,2]]],
+    ['C', [[69,1],[72,.5],[76,.5],[74,1],[72,1]]],
+    ['D G',[[71,1],[69,1],[67,2]]],
+    ['C', [[76,.5],[79,.5],[76,.5],[72,.5],[76,2]]],
+    ['G', [[74,.5],[79,.5],[74,.5],[71,.5],[74,2]]],
+    ['Am',[[72,.5],[76,.5],[72,.5],[69,.5],[72,1],[71,1]]],
+    ['D', [[69,1.5],[71,.5],[69,2]]],
+    ['C', [[76,.5],[79,.5],[76,.5],[72,.5],[81,2]]],
+    ['Gb',[[79,1],[74,1],[71,1],[74,1]]],
+    ['Am D',[[72,1],[71,.5],[69,.5],[66,1],[69,1]]],
+    ['G', [[67,3.5]]]
+  ];
+  bars.forEach(([ch,mel],k)=>{
+    const b0=k*4;let b=b0;
+    mel.forEach(([m,d],i)=>{ev.push({b,m,d:d+.15,v:(b-b0)%2===0?.5:.42});b+=d});
+    if(k===15){[43,50,55,59].forEach((m,i)=>ev.push({b:b0+i*.5,m,d:4-i*.5,v:.15}));ev.push({b:b0+2,m:62,d:2,v:.14});return}
+    const cs=ch.split(' '),pat=[0,1,2,1,3,1,2,1];
+    for(let i=0;i<8;i++){const c=CH[cs[cs.length===2?i>>2:0]],j=cs.length===2?[0,1,2,1][i%4]:pat[i];ev.push({b:b0+i*.5,m:c[j],d:j===0?1.6:1,v:j===0?.17:.12})}
+  });
+  return ev.sort((x,y)=>x.b-y.b);
+})(),SONG_LEN=64;
+const music={on:false,i:0,t0:0,timer:0},MUS=.5;
+function musicTick(){
+  if(!music.on||!actx)return;const spb=60/BPM,now=actx.currentTime;
+  for(;;){const e=SONG[music.i%SONG.length],t=music.t0+(Math.floor(music.i/SONG.length)*SONG_LEN+e.b)*spb;
+    if(t>now+.6)break;if(t>now-.02)tone(hz(e.m),Math.max(t,now),e.d*spb,e.v,musBus);music.i++}
+}
+function musicStart(){
+  if(music.on)return;try{const a=audio();music.on=true;music.i=0;music.t0=a.currentTime+.25;
+    musBus.gain.cancelScheduledValues(a.currentTime);musBus.gain.setValueAtTime(MUS,a.currentTime);
+    music.timer=setInterval(musicTick,150);musicTick()}catch(e){music.on=false}
+}
+function musicStop(){
+  if(!music.on)return;music.on=false;clearInterval(music.timer);
+  try{musBus.gain.cancelScheduledValues(actx.currentTime);musBus.gain.setTargetAtTime(0,actx.currentTime,.12)}catch(e){}
+}
 try{soundOn=localStorage.getItem('domdom-am')==='1'}catch(e){}
 $('#sound').setAttribute('aria-checked',soundOn);
-$('#sound').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.setAttribute('aria-checked',soundOn);try{localStorage.setItem('domdom-am',soundOn?'1':'0')}catch(x){}sfx.tap()});
+$('#sound').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.setAttribute('aria-checked',soundOn);try{localStorage.setItem('domdom-am',soundOn?'1':'0')}catch(x){}if(soundOn){sfx.tap();musicStart()}else musicStop()});
+/* trình duyệt chỉ cho phát tiếng sau khi người dùng chạm vào trang, nên nếu lần trước đang bật thì chờ cú chạm đầu tiên */
+if(soundOn){const wake=()=>{removeEventListener('pointerdown',wake,true);removeEventListener('keydown',wake,true);if(soundOn)musicStart()};addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)}
+document.addEventListener('visibilitychange',()=>{if(!actx||!music.on)return;try{if(document.hidden)actx.suspend();else actx.resume()}catch(e){}});
 
 /* ---------- kỷ lục (chỉ trên trình duyệt này) ---------- */
 let memRecs={};
@@ -590,7 +661,7 @@ function bong(k,tail){
 }
 function faces(kind){const e=h('span',{class:'faces'+(kind==='one'?' one':''),'aria-hidden':'true'});e.append(...(kind==='net'?[bong(4),bong(2)]:kind==='two'?[bong(0),bong(1)]:[bong(5)]));return e}
 function hello(text){let k=0;for(const ch of text)k+=ch.charCodeAt(0);return h('div',{class:'hello'},bong(k,true),h('h1',{class:'ask'},text))}
-$('.brand canvas').replaceWith(bong(0,true));
+$('.brand canvas').replaceWith(bong(5,true));
 const choice=(href,color,title,sub,lead,mode)=>h('a',{class:'choice',href:'#'+href,style:`--c:var(--${color})`,'data-mode':mode},lead||h('span',{class:'pip'}),h('span',{class:'choice-text'},h('b',null,title),sub&&h('small',null,sub)));
 const gameChoice=(g,mode)=>choice(g.id,g.cat,g.name,g.desc,icon(g,46),mode);
 const allLink=()=>h('a',{class:'all',href:'#tro-choi'},`Mở tủ xem hết ${GAMES.length} trò`);
