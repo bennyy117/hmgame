@@ -1,10 +1,12 @@
 /* Nhạc nền chung của trang hmdz. Ai mở trang cũng đổi được nhạc, không cần mã.
-   GET  /api/nhac                -> { track: {url,name,size,t} | null }
+   GET  /api/nhac                -> { track: {url,name,size,t,macDinh} | null }
    POST { type:'blob.generate-client-token', ... } -> cấp vé để trình duyệt tải file thẳng lên kho (thư viện @vercel/blob gọi)
-   POST { action:'chot', url }   -> chọn bài vừa tải làm nhạc nền, dọn các bài cũ
-   POST { action:'xoa' }         -> bỏ nhạc đã tải, trang quay về bản piano có sẵn
-   File nhạc nằm trong kho Vercel Blob dưới thư mục nhac/. Kho lúc nào cũng chỉ giữ bài mới nhất (và bài đang tải dở), nên không phình ra được. */
-import { list, del } from '@vercel/blob';
+   POST { action:'chot', url }   -> chọn bài vừa tải làm nhạc nền, dọn các bài tải lên cũ
+   POST { action:'xoa' }         -> bỏ bài đã tải lên, trang quay về bài mặc định
+   Kho Vercel Blob có hai thư mục: mac-dinh/ giữ bài mặc định của trang, nhac/ giữ bài mới nhất được tải lên (và bài đang tải dở).
+   Bài mặc định là bài đầu tiên từng được tải lên: khi mac-dinh/ còn trống mà nhac/ có bài thì bài đó được chuyển sang mac-dinh/.
+   Chưa có bài nào thì trang phát bản piano có sẵn. */
+import { list, del, copy } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
 
 const EXT = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm', flac: 'audio/flac' };
@@ -16,7 +18,7 @@ class Loi extends Error { constructor(m, status = 400) { super(m); this.status =
 const tra = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
 
 function tenBai(pathname) {
-  const m = /^nhac\/\d{13}\.([A-Za-z0-9_-]+)\.[a-z0-9]+$/.exec(pathname);
+  const m = /^(?:nhac|mac-dinh)\/\d{13}\.([A-Za-z0-9_-]+)\.[a-z0-9]+$/.exec(pathname);
   if (!m) return 'nhạc của trang';
   try { return Buffer.from(m[1], 'base64url').toString('utf8').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) || 'nhạc của trang'; } catch { return 'nhạc của trang'; }
 }
@@ -24,15 +26,23 @@ const moiNhat = (a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt);
 
 async function xem() {
   const { blobs } = await list({ limit: 200 });
-  return { nhac: blobs.filter(b => b.pathname.startsWith('nhac/')).sort(moiNhat), thua: blobs.filter(b => !b.pathname.startsWith('nhac/')) };
+  const o = p => blobs.filter(b => b.pathname.startsWith(p)).sort(moiNhat);
+  const kho = { nhac: o('nhac/'), goc: o('mac-dinh/').reverse(), thua: blobs.filter(b => !b.pathname.startsWith('nhac/') && !b.pathname.startsWith('mac-dinh/')) };
+  if (!kho.goc.length && kho.nhac.length) {   /* chưa có bài mặc định: bài đang dùng thành bài mặc định */
+    const b = kho.nhac[0], ext = (/\.([a-z0-9]+)$/.exec(b.pathname) || [])[1];
+    const c = await copy(b.url, 'mac-dinh/' + b.pathname.slice(5), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: EXT[ext] || 'audio/mpeg' });
+    await del(kho.nhac.map(x => x.url));
+    kho.goc = [{ url: c.url, pathname: c.pathname, size: b.size, uploadedAt: b.uploadedAt }]; kho.nhac = [];
+  }
+  return kho;
 }
-const trangThai = ({ nhac }) => {
-  const b = nhac[0];
-  return { track: b ? { url: b.url, name: tenBai(b.pathname), size: b.size, t: new Date(b.uploadedAt).getTime() } : null };
+const trangThai = ({ nhac, goc }) => {
+  const b = nhac[0] || goc[0];
+  return { track: b ? { url: b.url, name: tenBai(b.pathname), size: b.size, t: new Date(b.uploadedAt).getTime(), macDinh: !nhac[0] } : null };
 };
-/* giữ lại các bài trong danh sách giu, xoá hết phần còn lại (kể cả file lạ ngoài thư mục nhac/) */
+/* giữ lại bài mặc định và các bài trong danh sách giu, xoá hết phần còn lại (kể cả file lạ) */
 async function don(kho, giu) {
-  const bo = [...kho.nhac.filter(b => !giu.includes(b)), ...kho.thua].map(b => b.url);
+  const bo = [...kho.nhac.filter(b => !giu.includes(b)), ...kho.goc.slice(1), ...kho.thua].map(b => b.url);
   if (bo.length) await del(bo);
 }
 
@@ -64,11 +74,11 @@ export default {
         const giu = kho.nhac.find(b => b.url === body.url);
         if (!giu) throw new Loi('Chưa thấy bài vừa tải trong kho. Bạn tải lại giúp mình nha.', 409);
         await don(kho, [giu]);
-        return tra({ ok: true, ...trangThai({ nhac: [giu] }) });
+        return tra({ ok: true, ...trangThai({ nhac: [giu], goc: kho.goc }) });
       }
       if (body.action === 'xoa') {
         await don(kho, []);
-        return tra({ ok: true, ...trangThai({ nhac: [] }) });
+        return tra({ ok: true, ...trangThai({ nhac: [], goc: kho.goc }) });
       }
       throw new Loi('Yêu cầu không hợp lệ.');
     } catch (e) {

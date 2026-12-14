@@ -37,5 +37,7 @@ giấy phép CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 Trong hộp "Đổi nhạc", ai mở trang cũng có thể tải một file nhạc (mp3, m4a, aac, ogg, wav, webm, flac; tối đa 30 MB) lên làm nhạc nền cho mọi người. Không cần mã hay tài khoản.
 
 - File được lưu trong kho Vercel Blob nối với dự án (biến môi trường `BLOB_READ_WRITE_TOKEN`), thư mục `nhac/`. Hàm `api/nhac.js` cấp vé tải và báo bài đang dùng; `tai-len.js` là thư viện `@vercel/blob/client` đóng gói sẵn cho trình duyệt.
-- Kho chỉ giữ bài mới nhất: tải bài mới thì bài cũ bị xoá.
-- Chưa có bài nào thì trang phát bản piano có sẵn.
+- Bài mặc định của trang là bài đầu tiên từng được tải lên; nó nằm trong thư mục `mac-dinh/` của kho. Bài tải lên sau nằm trong `nhac/` và chỉ giữ bài mới nhất.
+- Nút "Reset mặc định" bỏ bài tải lên sau và đưa trang về bài mặc định.
+- Muốn đổi bài mặc định: vào Vercel, mục Storage, mở kho `hmgame-nhac`, xoá file trong `mac-dinh/`; bài được tải lên kế tiếp sẽ thành bài mặc định mới.
+- Kho trống hẳn thì trang phát bản piano có sẵn.

@@ -225,7 +225,7 @@ button.peg{cursor:pointer}
   <h2 id="nhac-t">Đổi nhạc nền</h2>
   <p id="nhac-now" role="status"></p>
   <div id="nhac-chu" hidden>
-    <p class="note">Bài tải lên được lưu trên trang và phát cho tất cả mọi người mở hmdz, ở máy nào cũng vậy, cho tới khi có người đổi bài khác.</p>
+    <p class="note">Bài tải lên được lưu trên trang và phát cho tất cả mọi người mở hmdz, ở máy nào cũng vậy, cho tới khi có người đổi bài khác hoặc bấm Reset mặc định.</p>
     <div class="actions">
       <button class="btn primary" id="nhac-pick" type="button">Chọn file nhạc và tải lên</button>
       <button class="btn" id="nhac-reset" type="button">Reset mặc định</button>
@@ -383,6 +383,7 @@ function siteSet(tr){
   const url=tr&&tr.url?String(tr.url):'';
   if(!site.el){site.el=new Audio();site.el.loop=true;site.el.volume=.5;site.el.preload='none';
     site.el.addEventListener('error',()=>{if(!site.url||site.bad)return;site.bad=true;siteShow();if(soundOn)wakeMusic()})}
+  site.def=!!(tr&&tr.macDinh);
   if(url===site.url)return;
   site.el.pause();site.url=url;site.name=url?String(tr.name||'nhạc của trang').slice(0,80):'';site.bad=false;
   if(url)site.el.src=url;else site.el.removeAttribute('src');
@@ -391,8 +392,8 @@ function siteTake(d){site.api=true;siteSet(d.track);siteShow();return d}
 function siteLoad(fresh){return fetch('api/nhac'+(fresh?'?moi='+Date.now():''),{headers:{accept:'application/json'}}).then(r=>{if(!r.ok||!/json/.test(r.headers.get('content-type')||''))throw new Error('no api');return r.json()}).then(siteTake)}
 function sitePost(body){return fetch('api/nhac',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json().catch(()=>({})).then(d=>{if(!r.ok||d.error)throw new Error(d.error||'Máy chủ của trang đang trục trặc. Bạn thử lại sau ít phút nha.');return d}))}
 function siteShow(){
-  $('#nhac-now').textContent=site.url&&!site.bad?'Đang dùng bài được tải lên trang: '+site.name:site.url?'Máy này không phát được bài đã tải lên trang ('+site.name+'), nên đang dùng bản piano “Nắng qua kẽ lá”.':'Đang dùng bản piano có sẵn của trang: “Nắng qua kẽ lá”.';
-  $('#nhac-chu').hidden=!site.api;$('#nhac-reset').hidden=!site.url;
+  $('#nhac-now').textContent=site.url&&!site.bad?(site.def?'Đang dùng nhạc mặc định của trang: ':'Đang dùng bài được tải lên trang: ')+site.name:site.url?'Máy này không phát được bài của trang ('+site.name+'), nên đang dùng bản piano “Nắng qua kẽ lá”.':'Đang dùng bản piano có sẵn của trang: “Nắng qua kẽ lá”.';
+  $('#nhac-chu').hidden=!site.api;$('#nhac-reset').hidden=!site.url||site.def;
   $('#nhac-pick').disabled=$('#nhac-reset').disabled=site.busy;
 }
 const siteSay=t=>{$('#nhac-tt').textContent=t||''};
@@ -419,7 +420,7 @@ async function siteUpload(file){
 }
 async function siteReset(){
   siteBusy(true);
-  try{siteSay('Đang bỏ bài đã tải…');siteTake(await sitePost({action:'xoa'}));siteSay('Đã bỏ. Trang quay về bản piano có sẵn.');if(soundOn)wakeMusic()}
+  try{siteSay('Đang bỏ bài đã tải…');siteTake(await sitePost({action:'xoa'}));siteSay(site.url?'Đã bỏ. Trang quay về nhạc mặc định: '+site.name+'.':'Đã bỏ. Trang quay về bản piano có sẵn.');if(soundOn)wakeMusic()}
   catch(e){siteSay((e&&e.message)||'Chưa bỏ được. Bạn thử lại nha.')}
   siteBusy(false);
 }
