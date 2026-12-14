@@ -56,6 +56,19 @@ function raiCo(root,ctx){
     acts.replaceChildren(...(done?[btn('Chơi lại',start,true)]:[btn('Bỏ mảnh này',()=>{msg='';next()})]));
   }
   function start(){g=Array(W*W).fill(0);q=Array.from({length:N},()=>rnd(SH.length));k=0;o=0;done=false;msg='';draw()}
+  /* Trò này không có một đáp án duy nhất, nên đây là gợi ý: chỗ đặt mảnh hiện tại áp sát mép sân và cỏ đã có nhiều nhất, để ít tạo ô trống lẻ. */
+  const hint=dqMemo(()=>k+'|'+o+'|'+g.join(''),()=>{
+    let best=null;const cost=x=>((x&3)-(o&3)+4)%4+((x^o)&4?1:0);
+    for(const oo of[0,1,2,3,4,5,6,7].sort((a,b)=>cost(a)-cost(b)))for(let c=0;c<W*W;c++){
+      const cs=cellsAt(W,SH[q[k]],oo,c);if(!cs||cs.some(x=>g[x]))continue;const set=new Set(cs);let sc=0;
+      cs.forEach(x=>{const X=x%W,Y=x/W|0;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const a=X+dx,b=Y+dy;if(a<0||b<0||a>=W||b>=W||g[b*W+a])sc+=1;else if(!set.has(b*W+a))sc-=.1})});
+      if(!best||sc>best.sc)best={sc,cs,c,oo}}
+    return best});
+  ctx.answer=()=>{
+    if(done)return null;const b=hint();if(!b)return 'Mảnh này không còn chỗ nào đặt vừa. Bấm "Bỏ mảnh này".';
+    const rot=((b.oo&3)-(o&3)+4)%4,steps=[(b.oo^o)&4?'bấm "Lật mảnh"':'',rot?`bấm "Xoay mảnh" ${rot} lần`:''].filter(Boolean);
+    return['Trò này không có một đáp án duy nhất, đây là gợi ý cho mảnh đang cầm: '+(steps.length?steps.join(', ')+', rồi ':'')+'bấm vào ô có dấu ● trên sân. Mảnh sẽ nằm đúng các ô vàng (ô xám là cỏ đã có).',dqGrid(8,g.map((v,i)=>({on:b.cs.includes(i),bg:v?'#b9c6e0':null,t:i===b.c?'●':''})))];
+  };
   start();
 }
 

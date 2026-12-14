@@ -33,6 +33,7 @@ function thangCatKhuc(root,ctx){
     form.hidden=done;again.hidden=!done;tick();
   }
   function start(){clearInterval(iv);idx=0;penalty=0;done=false;msg='';t0=Date.now();iv=setInterval(tick,500);deal()}
+  ctx.answer=()=>done?null:`Đáp án thang ${idx}: ${answer}`;
   start();
   return()=>clearInterval(iv);
 }
@@ -47,7 +48,7 @@ function toOng(root,ctx){
     for(let k=0;k<6;k++){const a=pts[k],b=pts[(k+1)%6],ka=a.join(','),kb=b.join(','),key=ka<kb?ka+'|'+kb:kb+'|'+ka;(EDGES[key]=EDGES[key]||{a,b,cells:[]}).cells.push(i);cellE[i].push(key)}
   });
   const KEYS=Object.keys(EDGES);
-  let clue,shown,on,won;
+  let clue,shown,on,won,solE;
   const status=h('p',{class:'status','aria-live':'polite'}),board=h('div'),acts=h('div',{class:'actions'});
   root.append(status,board,acts);
   function okR(R){
@@ -67,7 +68,7 @@ function toOng(root,ctx){
       }
     }while(size<6);
     const sol=new Set(KEYS.filter(k=>EDGES[k].cells.filter(i=>R[i]).length===1));
-    clue=C.map((_,i)=>cellE[i].filter(k=>sol.has(k)).length);shown=clue.map(()=>Math.random()<.65);on=new Set();won=false;
+    solE=sol;clue=C.map((_,i)=>cellE[i].filter(k=>sol.has(k)).length);shown=clue.map(()=>Math.random()<.65);on=new Set();won=false;
     toOng.last={R,toggle};draw();
   }
   const cnt=i=>cellE[i].filter(k=>on.has(k)).length;
@@ -95,13 +96,18 @@ function toOng(root,ctx){
   }
   board.addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.e)toggle(e.target.dataset.e)});
   board.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.e){e.preventDefault();toggle(e.target.dataset.e)}});
+  ctx.answer=()=>{
+    let s='';KEYS.forEach(k=>{const e=EDGES[k],hit=solE.has(k);s+=`<line x1="${e.a[0]}" y1="${e.a[1]}" x2="${e.b[0]}" y2="${e.b[1]}" stroke="${hit?'#ff8a3d':'#c3d2ea'}" stroke-width="${hit?5:1.5}" stroke-linecap="round"/>`});
+    const n=h('div');n.innerHTML=`<svg viewBox="20 0 300 300" width="240" role="img" aria-label="Vòng mật đáp án">${s}</svg>`;
+    return['Một vòng khép kín khớp mọi con số (nét cam):',n];
+  };
   toOng.edges=EDGES;
   fresh();
 }
 
 function polyGame(root,ctx,sym){
   const B=8,SETS=3,COLS=['#ff6f61','#ffb703','#2fc795','#4f9dff','#a17bf7','#ef5fae'],D4=[[1,0],[-1,0],[0,1],[0,-1]];
-  let setNo,pieces,sil,sel,t0,done,msg,iv;
+  let setNo,pieces,sil,sel,t0,done,msg,iv,solP;
   const status=h('p',{class:'status','aria-live':'polite'}),board=h('div',{class:'poly'}),tray=h('div',{class:'tray'}),acts=h('div',{class:'actions'});
   root.append(status,board,tray,acts);
   const P=s=>s.split(',').map(Number);
@@ -139,7 +145,7 @@ function polyGame(root,ctx,sym){
   function deal(){
     setNo++;let shape,parts;do{shape=makeShape();parts=cut(shape)}while(!parts);
     sil=sym?null:new Set(shape.map(([r,c])=>(r+1)+','+(c+1)));
-    pieces=shuffle(parts).map((cs,k)=>{let c=norm(cs);for(let n=rnd(4);n>0;n--)c=rot(c);return{cells:c,pos:null,col:COLS[k]}});
+    solP=shuffle(parts);pieces=solP.map((cs,k)=>{let c=norm(cs);for(let n=rnd(4);n>0;n--)c=rot(c);return{cells:c,pos:null,col:COLS[k]}});
     sel=-1;polyGame.last={parts,place,pieces};draw();
   }
   const abs=(p,pos)=>p.cells.map(([r,c])=>[pos[0]+r-p.cells[0][0],pos[1]+c-p.cells[0][1]]);
@@ -171,6 +177,10 @@ function polyGame(root,ctx,sym){
     tick();
   }
   function start(){clearInterval(iv);setNo=0;done=false;msg='';t0=Date.now();iv=setInterval(tick,500);deal()}
+  ctx.answer=()=>{
+    if(done)return null;const m={};solP.forEach((cs,k)=>cs.forEach(([r,c])=>{m[(r+1)+','+(c+1)]=k}));
+    return[`Bộ ${setNo}: một cách xếp trên bàn 8 × 8. Mỗi màu là một mảnh, số trong ô là số thứ tự của mảnh; có mảnh phải xoay mới khớp.`,dqGrid(8,Array.from({length:64},(_,i)=>{const k=m[(i/8|0)+','+i%8];return k==null?{}:{bg:pieces[k].col,t:k+1}}))];
+  };
   start();
   return()=>clearInterval(iv);
 }

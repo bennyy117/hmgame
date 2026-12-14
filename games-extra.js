@@ -41,6 +41,8 @@ function maBiMat(root,ctx){
     tick();
   }
   function start(){clearInterval(iv);idx=0;penalty=0;done=false;msg='';t0=Date.now();iv=setInterval(tick,500);deal()}
+  const solve=dqMemo(()=>idx+'|'+cards.map(c=>c.L).join(''),()=>{for(let a=0;a<26;a++)for(let b=a+1;b<26;b++)for(let c=b+1;c<26;c++)for(let d=c+1;d<26;d++){const x=[cards[a],cards[b],cards[c],cards[d]];if(rules.every(r=>r.f(x)))return x}return null});
+  ctx.answer=()=>{if(done)return null;const x=solve();return x?`Bộ ${idx}: bốn lá cần chọn là các lá số `+x.map(c=>`${c.n} (chữ ${c.L})`).join(', ')+'.':null};
   start();
   return()=>clearInterval(iv);
 }

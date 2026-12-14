@@ -44,6 +44,26 @@ header,main,footer{position:relative;z-index:1}
 .navbtn:hover{background:rgba(255,255,255,.13)}
 .sheet{border:2.5px solid var(--text);border-radius:26px;background:var(--bg);color:var(--text);box-shadow:0 8px 0 #5a62d9;padding:24px 26px;max-width:min(440px,calc(100vw - 32px))}
 .sheet::backdrop{background:rgba(10,13,29,.6)}
+.ans-wrap{margin-top:24px;border-top:2px dashed var(--line);padding-top:16px}
+.ans-wrap .note{margin:10px 0 0}
+.ans{margin-top:12px;background:#fff8e1;border:2px solid var(--text);border-radius:16px;padding:12px 16px;box-shadow:0 3px 0 var(--text);overflow-x:auto}
+.ans[hidden]{display:none}
+.ans>b{display:block;font:800 18px/1.2 var(--display);margin-bottom:6px}
+.ans p{margin:0 0 6px}
+.ans ol{margin:0;padding-left:22px}
+.ans li{margin-bottom:4px}
+.ans svg{display:block;max-width:100%}
+.ans-grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,36px));gap:3px;margin:6px 0 4px}
+.ans-grid span{aspect-ratio:1;display:grid;place-items:center;border-radius:7px;background:var(--surface);border:1.5px solid var(--line);font-weight:800;font-size:13.5px}
+.ans-grid span.on{background:var(--glow);border-color:var(--text)}
+.ans-seq{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.ans-seq span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;border:2px solid var(--text);color:var(--text)}
+.ans-hex{position:relative;width:230px;height:180px;margin:6px 0}
+.ans-hex span{position:absolute;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1.5px solid var(--line);font-weight:800;font-size:14px}
+.ans-hex span.on{background:var(--glow);border-color:var(--text)}
+.ans-flags{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
+.ans-flags span{display:grid;justify-items:center;gap:2px;font-size:13px;font-weight:700}
+.ans-flags svg{width:54px;height:36px;border-radius:4px}
 .sheet h2{font:800 26px/1.1 var(--display);margin:0 0 10px}
 .sheet p{margin:0 0 12px;line-height:1.5}
 .sheet .actions{margin:4px 0 14px}
@@ -527,7 +547,6 @@ function lam24(root,ctx){
     acts.replaceChildren(
       h('button',{class:'btn',type:'button',disabled:!hist.length||done,onclick:()=>{tiles=hist.pop();sel=null;op=null;draw()}},'Hoàn tác'),
       h('button',{class:'btn',type:'button',disabled:!hist.length,onclick:()=>restart()},'Làm lại'),
-      h('button',{class:'btn',type:'button',disabled:done,onclick:()=>{streak=0;done=true;draw('Một cách giải: '+answer+' = 24')}},'Xem đáp án'),
       h('button',{class:'btn'+(done?' primary':''),type:'button',onclick:deal},done?'Bài tiếp':'Đổi bài'));
     status.textContent=msg||`Chuỗi giải đúng: ${streak}`;
   }
@@ -546,6 +565,7 @@ function lam24(root,ctx){
       else{sel=null;sfx.bad();draw(`Ra ${txt(r)}, chưa phải 24. Hoàn tác hoặc làm lại nhé.`)}
     }else{sfx.tap();draw()}
   }
+  ctx.answer=()=>`Một cách giải từ bốn số ban đầu (${start.join(', ')}): ${answer} = 24`;
   deal();
 }
 
@@ -573,6 +593,7 @@ function matMa(root,ctx,daily){
     else sfx.tap();
     draw();
   }
+  ctx.answer=()=>['Mật mã là:',h('span',{class:'mm-pegs'},secret.map(c=>peg(c)))];
   fresh();
 }
 
@@ -605,6 +626,7 @@ function nhoO(root,ctx){
     status.textContent=phase==='idle'?'Bấm Bắt đầu, rồi nhìn thật kỹ.':phase==='show'?`Vòng ${level}: ghi nhớ ${k} ô sáng.`:phase==='pick'?`Chỉ lại ${k-found.size} ô · còn ${lives} mạng`:phase==='wait'?'Chính xác!':`Hết mạng ở vòng ${level}. Ô viền nét đứt là ô bạn bỏ sót.`;
     acts.replaceChildren(h('button',{class:'btn'+(phase==='idle'||phase==='over'?' primary':''),type:'button',onclick:begin},phase==='idle'?'Bắt đầu':'Chơi lại'));
   }
+  ctx.answer=()=>phase==='idle'||phase==='over'?null:[`Vòng ${level}: các ô cần chỉ là ô tô vàng.`,dqGrid(5,cells.map((_,i)=>({on:target.has(i)})))];
   draw();
   return()=>timers.forEach(clearTimeout);
 }
@@ -629,6 +651,7 @@ function chuoiNho(root,ctx){
     status.textContent=phase==='idle'?'Bấm Bắt đầu, rồi xem đèn nào sáng.':phase==='show'?`Vòng ${seq.length}: xem kỹ thứ tự.`:phase==='input'?`Lặp lại: ${pos}/${seq.length}`:phase==='ok'?'Đúng rồi, thêm một đèn nữa.':`Sai ở vòng ${seq.length}. Bạn nhớ được chuỗi ${seq.length-1} đèn.`;
     acts.replaceChildren(h('button',{class:'btn'+(phase==='idle'||phase==='over'?' primary':''),type:'button',onclick:begin},phase==='idle'?'Bắt đầu':'Chơi lại'));
   }
+  ctx.answer=()=>!seq.length||phase==='idle'||phase==='over'?null:['Thứ tự cần bấm, đọc từ trái sang phải. Màu và số trong mỗi chấm là màu và số thứ tự của đèn (đèn đánh số từ trái sang phải, từ trên xuống dưới):',h('div',{class:'ans-seq'},seq.map(p=>h('span',{style:'background:'+PC[p]},p+1)))];
   draw();
   return()=>timers.forEach(clearTimeout);
 }
@@ -650,6 +673,20 @@ function maDiTuan(root,ctx){
     status.textContent=!path.length?'Chọn ô xuất phát. Mẹo: thử bắt đầu từ một góc.':path.length===25?'Xong! Quân mã đã đi qua đủ 25 ô.':!nx.length?`Hết nước đi ở ô thứ ${path.length}. Hoàn tác hoặc làm lại.`:`Đã đi ${path.length}/25 ô.`;
     acts.replaceChildren(h('button',{class:'btn',type:'button',disabled:!path.length,onclick:()=>{path.pop();draw()}},'Hoàn tác'),h('button',{class:'btn',type:'button',disabled:!path.length,onclick:()=>{path=[];draw()}},'Làm lại'));
   }
+  /* tìm đường đi hết bàn từ thế hiện tại: ưu tiên ô còn ít lối ra nhất, sai thì quay lui */
+  function tour(p){
+    const used=Array(25).fill(false);p.forEach(i=>{used[i]=true});let nodes=0;
+    const nb=i=>{const x=i%N,y=i/N|0,o=[];for(const[dx,dy]of[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]){const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<N&&b<N&&!used[b*N+a])o.push(b*N+a)}return o};
+    const go=()=>{if(p.length===25)return true;if(++nodes>300000)return false;
+      for(const[,i]of nb(p[p.length-1]).map(i=>[nb(i).length,i]).sort((a,b)=>a[0]-b[0])){used[i]=true;p.push(i);if(go())return true;p.pop();used[i]=false}return false};
+    return go()?p:null;
+  }
+  const solve=dqMemo(()=>path.join(),()=>tour(path.length?path.slice():[0]));
+  ctx.answer=()=>{
+    if(path.length===25)return 'Bạn đi hết bàn rồi.';const t=solve();
+    if(!t)return 'Từ thế cờ này không còn cách nào đi hết 25 ô. Bấm Hoàn tác vài bước hoặc Làm lại, đáp án sẽ hiện lại.';
+    return[path.length?'Đi tiếp theo số thứ tự; ô vàng là các bước còn lại:':'Một cách đi hết bàn, xuất phát từ góc trên bên trái, đi theo số thứ tự:',dqGrid(5,Array.from({length:25},(_,i)=>({t:t.indexOf(i)+1,on:t.indexOf(i)>=path.length})))];
+  };
   draw();
 }
 
@@ -666,6 +703,18 @@ function tatDen(root,ctx){
     cells.forEach((c,i)=>{c.className='cell'+(b[i]?' lit':'');c.disabled=won;c.setAttribute('aria-label',`Hàng ${(i/5|0)+1}, cột ${i%5+1}, đèn ${b[i]?'bật':'tắt'}`)});
     status.textContent=won?`Tắt hết sau ${moves} lần bấm.`:`Còn ${b.filter(Boolean).length} đèn · ${moves} lần bấm`;
   }
+  /* thử cả 32 cách bấm hàng đầu, các hàng dưới bấm theo để tắt đèn hàng trên; lấy cách ít lần bấm nhất */
+  const solve=dqMemo(()=>b.map(v=>v?1:0).join(''),()=>{
+    let best=null;
+    for(let m=0;m<32;m++){
+      const g=b.slice(),pr=Array(25).fill(false),tg=i=>{const x=i%5,y=i/5|0;[[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const cx=x+dx,cy=y+dy;if(cx>=0&&cx<5&&cy>=0&&cy<5)g[cy*5+cx]=!g[cy*5+cx]})};
+      for(let c=0;c<5;c++)if(m>>c&1){pr[c]=true;tg(c)}
+      for(let r=1;r<5;r++)for(let c=0;c<5;c++)if(g[(r-1)*5+c]){pr[r*5+c]=true;tg(r*5+c)}
+      if(!g.some(Boolean)){const n=pr.filter(Boolean).length;if(!best||n<best.n)best={n,pr}}
+    }
+    return best;
+  });
+  ctx.answer=()=>{if(won)return 'Đèn tắt hết rồi.';const r=solve();return r?[`Bấm ${r.n} ô tô vàng, mỗi ô một lần, thứ tự nào cũng được:`,dqGrid(5,r.pr.map(v=>({on:v})))]:null};
   fresh();
 }
 
@@ -854,12 +903,29 @@ function gameView(app,g){
   const mode=pendingMode;pendingMode=null;
   const recEl=h('span',{class:'rec'});
   const show=()=>{const v=recs()[g.id];recEl.textContent=v==null?'Chưa có kỷ lục nào':'Kỷ lục: '+g.rec.label(v)};
-  const ctx={mode,record(v){window.dqSaveRecord(g,v);show()}};
+  let peeked=false;
+  const ctx={mode,record(v){if(peeked)return;window.dqSaveRecord(g,v);show()}};
   show();
   const root=h('div',{class:'game',style:`--c:var(--${g.cat})`});
   app.append(h('a',{class:'back',href:'#tro-choi'},'← Tủ trò chơi'),h('div',{class:'game-head'},icon(g,64),h('div',null,h('h1',null,g.name),recEl)),h('p',{class:'rules'},g.rules),h('a',{class:'all',href:'#phong','data-room':g.id,style:'margin:0 0 22px'},'Rủ bạn chơi trò này qua mạng'),root);
-  return g.mount(root,ctx)||null;
+  const stop=g.mount(root,ctx)||null;
+  if(typeof ctx.answer!=='function')return stop;
+  /* Nút xem đáp án: trò nào khai báo ctx.answer thì có. Đáp án tính theo đúng màn đang chơi và tự cập nhật khi sang màn mới. */
+  const box=h('div',{class:'ans',hidden:true,role:'status','aria-live':'polite'}),note=h('p',{class:'note',hidden:true},'Bạn đã xem đáp án nên lượt chơi này không tính kỷ lục. Ra ngoài rồi vào lại trò này là tính kỷ lục như thường.');
+  let open=false,last=null;
+  const paint=()=>{
+    if(!open)return;let r;try{r=ctx.answer()}catch(e){r=null}
+    const kids=r==null||r===false?[h('p',null,'Lúc này chưa có gì để giải. Bạn bắt đầu màn chơi rồi xem lại nha.')]:[h('b',null,'Đáp án'),...(Array.isArray(r)?r:[r]).map(x=>typeof x==='string'?h('p',null,x):x)];
+    const sig=kids.map(k=>k.outerHTML).join('');if(sig===last)return;last=sig;box.replaceChildren(...kids);
+  };
+  const tog=h('button',{class:'btn',type:'button','aria-expanded':'false',onclick:()=>{open=!open;tog.setAttribute('aria-expanded',open);tog.textContent=open?'Ẩn đáp án':'Xem đáp án';box.hidden=!open;if(open){peeked=true;note.hidden=false;last=null;paint()}}},'Xem đáp án');
+  app.append(h('div',{class:'ans-wrap'},tog,note,box));
+  const iv=setInterval(paint,450),soon=()=>setTimeout(paint,40);root.addEventListener('click',soon);root.addEventListener('keyup',soon);
+  return()=>{clearInterval(iv);if(stop)stop()};
 }
+/* tiện ích cho đáp án: lưới ô nhỏ, và ghi nhớ kết quả giải để khỏi tính lại khi màn chơi chưa đổi */
+window.dqGrid=(n,cells)=>h('div',{class:'ans-grid',style:'--n:'+n},cells.map(c=>h('span',{class:c&&c.on?'on':'',style:c&&c.bg?'background:'+c.bg+';border-color:var(--text)':null},c&&c.t!=null?String(c.t):'')));
+window.dqMemo=(keyFn,fn)=>{let k,v,has=false;return()=>{const nk=keyFn();if(!has||nk!==k){k=nk;v=fn();has=true}return v}};
 function render(){
   if(cleanup){try{cleanup()}catch(e){}cleanup=null}
   const app=$('#app'),g=GAMES.find(x=>x.id===route),online=route==='phong'||route.slice(0,6)==='phong-';

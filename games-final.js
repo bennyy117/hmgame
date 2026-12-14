@@ -67,6 +67,25 @@ function thapPhuongTrinh(root,ctx){
     acts.replaceChildren(...(done?[btn('Chơi lại',start,true)]:[btn(flip?'Bỏ lật':'Lật ngược nhóm đang cầm',()=>{flip=!flip;draw()},false,!sel||towers[sel.a].length-sel.i<2),btn('Xếp lại như đầu vòng',()=>{towers=start0.map(t=>t.slice());sel=null;flip=false;draw()},false,!moves)]));
   }
   function start(){round=1;extra=0;done=false;scatter();newRound()}
+  /* tìm đường ngắn nhất (tối đa 3 nước) từ một thế xếp tới mục tiêu, kèm danh sách nước đi */
+  function route(from){
+    const goal=ts=>ts.some(t=>t.length===target.h&&val(t)===target.v);if(goal(from))return[];
+    const seen=new Set([key(from)]);let fr=[{ts:from,mv:[]}];
+    for(let d=1;d<=3;d++){const nf=[];
+      for(const s of fr){const ts=s.ts;
+        for(let a=0;a<4;a++)for(let k=1;k<=ts[a].length;k++)for(let f=0;f<(k>1?2:1);f++)for(let b=0;b<4;b++){
+          if(a===b)continue;const grp=ts[a].slice(ts[a].length-k);if(f)grp.reverse();
+          const n=ts.slice();n[a]=ts[a].slice(0,ts[a].length-k);n[b]=ts[b].concat(grp);const kk=key(n);if(seen.has(kk))continue;seen.add(kk);
+          const mv=s.mv.concat([{a,b,k,f,top:ts[a][ts[a].length-k]}]);if(goal(n))return mv;nf.push({ts:n,mv})}}
+      fr=nf}
+    return null;
+  }
+  const solve=dqMemo(()=>round+'|'+key(towers)+'|'+target.v+'@'+target.h,()=>{let r=route(towers),reset=false;if(!r){r=route(start0);reset=true}return{r,reset}});
+  ctx.answer=()=>{
+    if(done)return null;const{r,reset}=solve();if(!r)return null;
+    const say=m=>`Ở tháp ${m.a+1}, bấm khối ${lab(m.top)} để cầm ${m.k} khối trên cùng`+(m.f?', bấm "Lật ngược nhóm đang cầm"':'')+`, rồi bấm "Đặt vào đây" ở tháp ${m.b+1}.`;
+    return[reset?'Từ thế xếp này cần hơn 3 nước. Bấm "Xếp lại như đầu vòng" rồi làm lần lượt:':`Làm lần lượt ${r.length} nước:`,h('ol',null,r.map(m=>h('li',null,say(m))))];
+  };
   start();
 }
 
@@ -102,6 +121,17 @@ function thapChu(root,ctx){
     tick();
   }
   function start(){clearInterval(iv);order=shuffle([0,1,2,3]);round=1;penalty=0;done=false;t0=Date.now();iv=setInterval(tick,500);deal()}
+  /* tìm một nhóm từ trong chủ đề dùng vừa hết các khối còn lại */
+  const solve=dqMemo(()=>round+'|'+cubes.map(c=>c.ch+(c.used?1:0)).join('')+'|'+found.join(),()=>{
+    const need={};let left=0;cubes.forEach(c=>{if(!c.used){need[c.ch]=(need[c.ch]||0)+1;left++}});
+    const words=list.filter(w=>!found.includes(w)),out=[];
+    const go=s=>{if(!left)return true;
+      for(let i=s;i<words.length;i++){const cs=Array.from(words[i]),cnt={};cs.forEach(ch=>{cnt[ch]=(cnt[ch]||0)+1});
+        if(Object.keys(cnt).some(ch=>(need[ch]||0)<cnt[ch]))continue;
+        cs.forEach(ch=>{need[ch]--});left-=cs.length;out.push(words[i]);if(go(i+1))return true;out.pop();left+=cs.length;cs.forEach(ch=>{need[ch]++})}
+      return false};
+    return go(0)?out.slice():null});
+  ctx.answer=()=>{if(done)return null;const r=solve();return r?`Chủ đề ${theme}: các từ ghép vừa hết những khối còn lại là `+r.join(', ')+'.':'Với các khối còn lại thì không dỡ hết tháp được nữa. Bấm "Dựng lại tháp", đáp án sẽ hiện lại.'};
   start();
   return()=>clearInterval(iv);
 }

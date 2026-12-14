@@ -8,7 +8,7 @@ function quiz(root,ctx,rounds,make){
   const status=h('p',{class:'status','aria-live':'polite'}),stage=h('div',{class:'stage'}),acts=h('div',{class:'actions'});
   root.append(status,stage,acts);
   function next(){
-    if(i>=rounds){status.textContent=`Xong: đúng ${score}/${rounds} câu.`;ctx.record(score);stage.replaceChildren();
+    if(i>=rounds){cur=null;status.textContent=`Xong: đúng ${score}/${rounds} câu.`;ctx.record(score);stage.replaceChildren();
       acts.replaceChildren(h('button',{class:'btn primary',type:'button',onclick:()=>{i=0;score=0;next()}},'Chơi lại'));return}
     cur=make();i++;status.textContent=`Câu ${i}/${rounds}: ${cur.prompt}`;stage.replaceChildren(cur.node);
     acts.replaceChildren(askNumber('quiz-answer','Câu trả lời',v=>{
@@ -17,9 +17,9 @@ function quiz(root,ctx,rounds,make){
       acts.replaceChildren(h('button',{class:'btn primary',type:'button',onclick:next},i>=rounds?'Xem kết quả':'Câu tiếp'));
     },{min:0}));
   }
+  ctx.answer=()=>cur?`Đáp án câu ${i}: ${cur.answer}`:null;
   next();
 }
-
 window.dqQuiz=quiz;
 
 function tamHop(root,ctx){
@@ -62,6 +62,7 @@ function tamHop(root,ctx){
     if(board>=TOTAL){done=true;const t=Math.round(elapsed());clearInterval(iv);msg=`Xong ${TOTAL} bàn trong ${clock(t)}, đã tính giây phạt.`;ctx.record(t);draw()}else deal();
   }
   function start(){clearInterval(iv);board=0;penalty=0;done=false;msg='';t0=Date.now();iv=setInterval(tick,500);deal()}
+  ctx.answer=()=>{if(done)return null;const r=all.filter(k=>!found.includes(k));return r.length?'Các bộ ba còn lại ở bàn này (số nhỏ ghi trong mỗi ô): '+r.join(', '):'Bàn này không còn bộ ba nào. Bấm "Hết bộ ba rồi".'};
   start();
   return()=>clearInterval(iv);
 }
@@ -127,13 +128,14 @@ function canDo(root,ctx){
     logEl.replaceChildren(...log.map(t=>h('li',null,t)));
     status.textContent=msg||`Biết trước: ${L[known]} nặng ${mass[known]}. Bấm một loại quặng để đặt lên đĩa đang chọn.`;
   }
+  ctx.answer=()=>'Khối lượng từng loại: '+mass.map((m,i)=>L[i]+' = '+m).join(', ');
   fresh();
 }
 
 function maPhuong(root,ctx){
   const BASES=[[16,3,2,13,5,10,11,8,9,6,7,12,4,15,14,1],[1,15,14,4,12,6,7,9,8,10,11,5,13,3,2,16],[7,12,1,14,2,13,8,11,16,3,10,5,9,6,15,4]];
   const LINES=[[0,1,2,3],[4,5,6,7],[8,9,10,11],[12,13,14,15],[0,4,8,12],[1,5,9,13],[2,6,10,14],[3,7,11,15],[0,5,10,15],[3,6,9,12]];
-  let g,fixed,sel,won;
+  let g,fixed,sel,won,sol;
   const status=h('p',{class:'status','aria-live':'polite'}),grid=h('div',{class:'ms'}),nums=h('div',{class:'nums',role:'group','aria-label':'Số còn lại'}),acts=h('div',{class:'actions'});
   root.append(status,grid,nums,acts);
   const sum=l=>l.reduce((a,i)=>a+g[i],0);
@@ -144,7 +146,7 @@ function maPhuong(root,ctx){
     if(rnd(2)){const o=s;s=o.map((_,i)=>o[(i/4|0)*4+3-i%4])}
     if(rnd(2))s=s.map(v=>17-v);
     fixed=Array(16).fill(false);shuffle(Array.from({length:16},(_,i)=>i)).slice(0,8).forEach(i=>{fixed[i]=true});
-    g=s.map((v,i)=>fixed[i]?v:0);sel=g.indexOf(0);won=false;draw();
+    sol=s;g=s.map((v,i)=>fixed[i]?v:0);sel=g.indexOf(0);won=false;draw();
   }
   function place(v){
     if(sel<0||fixed[sel])return;g[sel]=v;sfx.tap();
@@ -166,6 +168,7 @@ function maPhuong(root,ctx){
     acts.replaceChildren(h('button',{class:'btn',type:'button',disabled:won||sel<0||!g[sel]||fixed[sel],onclick:()=>{g[sel]=0;draw()}},'Xóa ô'),h('button',{class:'btn'+(won?' primary':''),type:'button',onclick:fresh},'Bàn mới'));
     status.textContent=won?'Hoàn thành: mọi hàng, cột và đường chéo đều bằng 34.':'Chọn một ô rồi chọn số. Số bên lề là tổng hiện tại; mọi tổng phải bằng 34.';
   }
+  ctx.answer=()=>['Bàn đã điền đủ; ô vàng là những số bạn cần điền:',dqGrid(4,sol.map((v,i)=>({t:v,on:!fixed[i]})))];
   fresh();
 }
 
@@ -205,6 +208,7 @@ function thapPhepTinh(root,ctx){
     info.textContent=done?'':`Đang chọn: ${sel.map(x=>L[x]).join(' → ')||'chưa có'} · còn ${sols.length-found.length} lời giải`+(found.length?' · đã tìm: '+found.join(', '):'');
     acts.replaceChildren(done?h('button',{class:'btn primary',type:'button',onclick:fresh},'Chơi lại'):h('button',{class:'btn',type:'button',onclick:()=>{msg='';next()}},'Bỏ qua mục tiêu này'));
   }
+  ctx.answer=()=>{if(done)return null;const r=sols.filter(k=>!found.includes(k));return r.length?`Các lời giải còn lại để ra ${target} (bấm ba ô theo đúng thứ tự chữ): `+r.join(', '):null};
   fresh();
 }
 

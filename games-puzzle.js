@@ -50,13 +50,14 @@ function denGiaoThong(root,ctx){
     if(KEYS.includes(k)){type(k);e.preventDefault()}else if(e.key==='Backspace'){type('⌫');e.preventDefault()}else if(e.key==='Enter'&&cur.length===9){submit();e.preventDefault()}
   };
   document.addEventListener('keydown',onKey);
+  ctx.answer=()=>'Phương trình cần tìm: '+secret;
   fresh();
   return()=>document.removeEventListener('keydown',onKey);
 }
 
 function hangRao(root,ctx){
   const N=5,S=52,P=18,W=N*S+2*P,D4=[[1,0],[-1,0],[0,1],[0,-1]];
-  let clue,shown,on,won;
+  let clue,shown,on,won,sol;
   const status=h('p',{class:'status','aria-live':'polite'}),board=h('div'),acts=h('div',{class:'actions'});
   root.append(status,board,acts);
   const cell=(R,r,c)=>r>=0&&c>=0&&r<N&&c<N&&R[r*N+c];
@@ -77,7 +78,7 @@ function hangRao(root,ctx){
       }
     }while(size<9);
     clue=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++){const m=cell(R,r,c);clue.push([cell(R,r-1,c),cell(R,r+1,c),cell(R,r,c-1),cell(R,r,c+1)].filter(v=>v!==m).length)}
-    shown=clue.map(()=>Math.random()<.62);on=new Set();won=false;draw();
+    sol=R;shown=clue.map(()=>Math.random()<.62);on=new Set();won=false;draw();
   }
   const cnt=(r,c)=>[`h,${r},${c}`,`h,${r+1},${c}`,`v,${r},${c}`,`v,${r},${c+1}`].filter(k=>on.has(k)).length;
   function solved(){
@@ -104,6 +105,14 @@ function hangRao(root,ctx){
   }
   board.addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.e)toggle(e.target.dataset.e)});
   board.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.e){e.preventDefault();toggle(e.target.dataset.e)}});
+  ctx.answer=()=>{
+    const s=30,p=8,w=N*s+2*p;let d='',dots='';
+    for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(!sol[r*N+c])continue;const x=p+c*s,y=p+r*s;
+      if(!cell(sol,r-1,c))d+=`M${x} ${y}h${s}`;if(!cell(sol,r+1,c))d+=`M${x} ${y+s}h${s}`;if(!cell(sol,r,c-1))d+=`M${x} ${y}v${s}`;if(!cell(sol,r,c+1))d+=`M${x+s} ${y}v${s}`}
+    for(let r=0;r<=N;r++)for(let c=0;c<=N;c++)dots+=`<circle cx="${p+c*s}" cy="${p+r*s}" r="2" fill="#7a6894"/>`;
+    const n=h('div');n.innerHTML=`<svg viewBox="0 0 ${w} ${w}" width="${w}" role="img" aria-label="Hàng rào đáp án"><path d="${d}" fill="none" stroke="#ff8a3d" stroke-width="4" stroke-linecap="round"/>${dots}</svg>`;
+    return['Một hàng rào khép kín khớp mọi con số:',n];
+  };
   fresh();
 }
 
@@ -130,6 +139,7 @@ function lopDiem(root,ctx){
     tick();
   }
   function start(){clearInterval(iv);idx=0;right=0;penalty=0;done=false;msg='';t0=Date.now();iv=setInterval(tick,500);deal()}
+  ctx.answer=()=>done?null:`Số cần tìm ở bài ${idx}: ${ans}`;
   start();
   return()=>clearInterval(iv);
 }
@@ -169,6 +179,7 @@ function manhKyUc(root,ctx){
     status.textContent=phase==='study'?`Ghi nhớ bức tranh · còn ${left} giây`:phase==='ask'?`Câu ${qi+1}/${QN}: ${q.text}`:msg;
     acts.replaceChildren(...(phase==='study'?[btn('Tôi nhớ rồi',begin)]:phase==='end'?[btn('Chơi lại',start,true)]:[]));
   }
+  ctx.answer=()=>phase==='ask'?`Đáp án câu ${qi+1}: ${q.ans}`:phase==='study'?'Bức tranh đang hiện sẵn. Sang phần hỏi, đáp án từng câu sẽ hiện ở đây.':null;
   start();
   return()=>clearInterval(iv);
 }
@@ -205,6 +216,7 @@ function coCacNuoc(root,ctx){
     status.textContent=phase==='show'?`Vòng ${round}/${ROUNDS}: mười lá cờ, mỗi lá một giây · lượt chiếu ${Math.floor(tick/10)+1}/3`:phase==='pick'?`Trong 25 lá này có 5 lá vừa chiếu. Đánh dấu thêm ${5-marks.length} lá.`:phase==='check'?msg+' Viền nét đứt là lá bạn bỏ sót.':`Xong: nhận đúng ${score}/15 lá cờ.`;
     acts.replaceChildren(phase==='show'?btn('Tôi nhớ rồi',pick):phase==='pick'?btn('Kiểm tra',check,true,marks.length<5):phase==='check'?btn(round>=ROUNDS?'Xem kết quả':'Vòng tiếp',next,true):btn('Chơi lại',start,true));
   }
+  ctx.answer=()=>{if(phase==='end'||!answers)return null;const n=h('div',{class:'ans-flags'});n.innerHTML=answers.map(i=>`<span>${flagSVG(FLAGS[i])}<small>${FLAGS[i][0]}</small></span>`).join('');return[`Vòng ${round}: năm lá cờ cần đánh dấu là`,n]};
   start();
   return()=>clearInterval(iv);
 }

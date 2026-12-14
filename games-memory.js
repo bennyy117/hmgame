@@ -25,6 +25,7 @@ function timChoKhac(root,ctx){
     status.textContent=phase==='study'?`Vòng ${round}/${ROUNDS}: ghi nhớ kệ hàng · còn ${left} giây`:phase==='find'?`Năm món đã bị đổi. Đánh dấu thêm ${5-marks.length} ô.`:phase==='check'?msg+' Ô viền nét đứt là chỗ bạn bỏ sót.':`Xong: tìm đúng ${score}/15 chỗ.`;
     acts.replaceChildren(phase==='study'?btn('Tôi nhớ rồi',find):phase==='find'?btn('Kiểm tra',check,true,marks.length<5):phase==='check'?btn(round>=ROUNDS?'Xem kết quả':'Vòng tiếp',next,true):btn('Chơi lại',start,true));
   }
+  ctx.answer=()=>phase==='end'||!changed?null:[`Vòng ${round}: năm món bị đổi nằm ở các ô tô vàng (số là số thứ tự của ô trên kệ, đếm từ trái sang phải, từ trên xuống dưới).`,dqGrid(5,before.map((_,i)=>({t:i+1,on:changed.includes(i)})))];
   start();
   return()=>clearInterval(iv);
 }
@@ -64,6 +65,11 @@ function lucGiac(root,ctx){
     status.textContent=phase==='show'?`Bàn ${board}/${BOARDS}: ghi nhớ 19 số · còn ${left} giây`:phase==='play'?`Tìm ba ô liền nhau thẳng hàng có tổng ${target} · ${score} điểm`+(msg?' · '+msg:''):phase==='reveal'?`Bàn này có ${sols.length} đáp án, bạn tìm được ${found.length}.`+(found.length<sols.length?' Ô sáng màu thuộc đáp án bị sót.':''):`Xong ba bàn: ${score} điểm.`;
     acts.replaceChildren(phase==='show'?btn('Tôi nhớ rồi',hide):phase==='play'?btn('Xong bàn này',()=>{phase='reveal';draw()}):phase==='reveal'?btn(board>=BOARDS?'Xem kết quả':'Bàn tiếp',next,true):btn('Chơi lại',start,true));
   }
+  ctx.answer=()=>{
+    if(phase==='end'||!nums)return null;const rest=sols.filter(s=>!found.includes(s)),miss=new Set();rest.forEach(s=>s.split('-').forEach(x=>miss.add(+x)));
+    return[rest.length?`Bàn ${board}: còn ${rest.length} bộ ba có tổng ${target}, gồm các số `+rest.map(s=>s.split('-').map(x=>nums[+x]).join(' + ')).join('; ')+'. Chúng nằm ở các ô vàng:':`Bàn ${board}: bạn đã tìm hết các bộ ba có tổng ${target}.`,
+      h('div',{class:'ans-hex'},C.map(([q,r],i)=>h('span',{class:miss.has(i)?'on':'',style:`left:${115+38*(q+r/2)}px;top:${90+33*r}px`},nums[i])))];
+  };
   start();
   return()=>clearInterval(iv);
 }
@@ -115,6 +121,7 @@ function guongMat(root,ctx){
     seen.hidden=phase==='idle'||phase==='end';seen.disabled=phase!=='play';
     go.hidden=!seen.hidden;go.textContent=phase==='end'?'Chơi lại':'Bắt đầu';
   }
+  ctx.answer=()=>phase==='play'?(seq[pos].repeat?(pressed?'Mặt này đã gặp rồi, và bạn đã bấm.':'Mặt này ĐÃ gặp rồi: bấm "Đã gặp mặt này!"'):'Mặt này chưa gặp: đừng bấm.'):phase==='gap'?'Vòng mới sắp bắt đầu, đáp án từng mặt sẽ hiện ở đây.':null;
   draw();
   return()=>clearTimeout(timer);
 }
@@ -143,6 +150,8 @@ function baiNho(root,ctx){
     status.textContent=phase==='show'?`Ghi nhớ 16 lá · còn ${left} giây`:phase==='pick'?`Chọn 5 lá theo trí nhớ để ghép tay bài mạnh nhất · đã chọn ${sel.length}/5`:msg;
     acts.replaceChildren(phase==='show'?btn('Tôi nhớ rồi',hide):phase==='pick'?btn('Lật bài',flip,true,sel.length<5):btn('Ván mới',deal,true));
   }
+  const top=dqMemo(()=>cards.map(c=>c.r+'.'+c.s).join(),()=>{let b=-1,bi=null;const ix=[0,0,0,0,0];(function go(s,k){if(k===5){const v=rank(ix.map(i=>cards[i]));if(v>b){b=v;bi=ix.slice()}return}for(let i=s;i<=16-(5-k);i++){ix[k]=i;go(i+1,k+1)}})(0,0);return{b,bi}});
+  ctx.answer=()=>{if(phase==='end')return null;const t=top();return[`16 lá trên bàn, theo đúng vị trí. Tay mạnh nhất ghép được là ${BAI[t.b]}: chọn 5 lá tô vàng.`,dqGrid(4,cards.map((c,i)=>({t:RK(c.r)+SU[c.s],on:t.bi.includes(i)})))]};
   deal();
   return()=>clearInterval(iv);
 }
