@@ -44,15 +44,6 @@ header,main,footer{position:relative;z-index:1}
 .navbtn:hover{background:rgba(255,255,255,.13)}
 .sheet{border:2.5px solid var(--text);border-radius:26px;background:var(--bg);color:var(--text);box-shadow:0 8px 0 #5a62d9;padding:24px 26px;max-width:min(440px,calc(100vw - 32px))}
 .sheet::backdrop{background:rgba(10,13,29,.6)}
-.gate{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(10,13,29,.94);cursor:pointer}
-.gate[hidden]{display:none}
-.gate-in{text-align:center;color:#e3e9ff;max-width:340px}
-.gate-in canvas{width:132px;height:auto;display:block;margin:0 auto 6px}
-.gate-in h2{font:800 46px/1 var(--display);margin:0 0 10px;color:#fff}
-.gate-in p{margin:0 0 20px;font-size:17px}
-.gate-in .btn.primary{font-size:19px;padding:12px 30px}
-.gate-im{display:block;margin:18px auto 0;background:none;border:0;color:#aab6d8;font:700 14.5px var(--body);text-decoration:underline;cursor:pointer;padding:6px 10px}
-.gate-im:hover{color:#fff}
 .sheet h2{font:800 26px/1.1 var(--display);margin:0 0 10px}
 .sheet p{margin:0 0 12px;line-height:1.5}
 .sheet .actions{margin:4px 0 14px}
@@ -230,14 +221,6 @@ button.peg{cursor:pointer}
 .goban button.win{background:color-mix(in srgb,var(--glow) 40%,transparent)}
 .goban button:focus-visible{outline-offset:-2px}
 </style>
-<div class="gate" id="cong" role="dialog" aria-modal="true" aria-labelledby="cong-t" hidden>
-  <div class="gate-in">
-    <h2 id="cong-t">hmdz</h2>
-    <p>Chạm một cái là vào chơi, nhạc lên liền nè.</p>
-    <button class="btn primary" id="cong-go" type="button">Vào chơi nào</button>
-    <button class="gate-im" id="cong-im" type="button">Vào mà không bật nhạc</button>
-  </div>
-</div>
 <dialog class="sheet" id="nhac" aria-labelledby="nhac-t">
   <h2 id="nhac-t">Đổi nhạc nền</h2>
   <p id="nhac-now" role="status"></p>
@@ -462,7 +445,7 @@ $('#sound').addEventListener('click',()=>setSound(!soundOn));
 fxOn=true;try{fxOn=localStorage.getItem('domdom-fx')!=='0'}catch(e){}
 $('#fx').setAttribute('aria-checked',fxOn);
 $('#fx').addEventListener('click',()=>{fxOn=!fxOn;$('#fx').setAttribute('aria-checked',fxOn);try{localStorage.setItem('domdom-fx',fxOn?'1':'0')}catch(x){}sfx.tap()});
-site.ready=siteLoad().catch(()=>{site.api=false}).then(()=>{site.known=true;siteShow();if(soundOn){wakeMusic();setTimeout(gateMaybe,600)}});   /* vào trang là thử phát nhạc luôn */
+site.ready=siteLoad().catch(()=>{site.api=false}).then(()=>{site.known=true;siteShow();if(soundOn)wakeMusic()});   /* vào trang là thử phát nhạc luôn */
 $('#nhac-open').addEventListener('click',()=>{siteSay('');siteShow();const d=$('#nhac');if(d.showModal)d.showModal();else d.setAttribute('open','');siteLoad(true).catch(()=>{})});
 $('#nhac-close').addEventListener('click',()=>{const d=$('#nhac');if(d.close)d.close();else d.removeAttribute('open')});
 $('#nhac-pick').addEventListener('click',()=>$('#nhac-file').click());
@@ -472,19 +455,8 @@ try{indexedDB.deleteDatabase('domdom-nhac')}catch(e){}
 /* Nhiều trình duyệt chặn tiếng cho tới khi người dùng chạm vào trang. Nếu lần thử lúc mở trang bị chặn thì cú chạm, cú bấm hay phím đầu tiên sẽ bật nhạc. */
 const musicLive=()=>site.url&&!site.bad?!!site.el&&!site.el.paused:music.on&&!!actx&&actx.state==='running';
 {const evs=['pointerdown','touchend','click','keydown'],off=()=>evs.forEach(n=>removeEventListener(n,kick,true));
- function kick(e){if(!soundOn||musicLive()){off();return}if(e&&e.target&&e.target.closest&&e.target.closest('#sound,#cong-im'))return;wakeMusic();setTimeout(()=>{if(musicLive())off()},700)}
+ function kick(e){if(!soundOn||musicLive()){off();return}if(e&&e.target&&e.target.closest&&e.target.closest('#sound'))return;wakeMusic();setTimeout(()=>{if(musicLive())off()},700)}
  evs.forEach(n=>addEventListener(n,kick,true))}
-/* Cổng vào: trình duyệt không cho trang tự phát tiếng trước khi người dùng chạm vào trang, và trang web không tắt được luật đó.
-   Nên khi lần thử lúc mở trang bị chặn, hmdz hiện một màn chào; cú chạm để vào chơi cũng chính là cú chạm bật nhạc. */
-const musicBlocked=()=>site.url&&!site.bad?!site.el||site.el.paused:!actx||actx.state!=='running';
-function gateClose(){const g=$('#cong');if(g)g.remove()}
-function gateMaybe(){
-  const g=$('#cong');if(!g||!soundOn||!musicBlocked()||(navigator.userActivation&&navigator.userActivation.hasBeenActive)){gateClose();return}
-  try{$('.gate-in').prepend(bong(5,true))}catch(e){}
-  g.hidden=false;g.addEventListener('click',gateClose);
-  $('#cong-im').addEventListener('click',e=>{e.stopPropagation();setSound(false);gateClose()});
-  addEventListener('keydown',gateClose,{once:true});$('#cong-go').focus();
-}
 document.addEventListener('visibilitychange',()=>{if(site.url&&!site.bad&&soundOn){if(document.hidden)site.el.pause();else site.el.play().catch(()=>{})}if(!actx||!music.on)return;try{if(document.hidden)actx.suspend();else actx.resume()}catch(e){}});
 
 /* ---------- kỷ lục (chỉ trên trình duyệt này) ---------- */
