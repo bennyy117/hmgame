@@ -9,7 +9,8 @@ const rid=n=>Array.from({length:n},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Ma
 /* Mỗi thẻ trình duyệt là một người chơi riêng, tải lại thẻ thì vẫn là người đó */
 let uid=sget('domdom-uid');if(!uid){uid=rid(10);sset('domdom-uid',uid)}
 const Q=new URLSearchParams(location.search).get('mq');
-const URLS=Q?Q.split(','):['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+/* Trạm đầu tiên chạy trên cổng 443 nên qua được cả những mạng chặn cổng lạ; tên và mật khẩu "public" là tài khoản công khai của trạm đó */
+const URLS=Q?Q.split(','):['wss://public:public@public.cloud.shiftr.io','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const TOPIC='hmdz-game/v1/';
 
 /* ---------- máy khách MQTT 3.1.1 tối giản: CONNECT, SUBSCRIBE, PUBLISH QoS 0, PINGREQ ---------- */
@@ -18,7 +19,8 @@ const cat=(...a)=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let k=0
 const str=s=>{const b=enc.encode(s);return cat(u8([b.length>>8,b.length&255]),b)};
 function packet(type,body){const len=[];let n=body.length;do{let d=n%128;n=Math.floor(n/128);if(n)d|=128;len.push(d)}while(n);return cat(u8([type]),u8(len),body)}
 let links=[],topicIn=null,topicOut=null,onMsg=()=>{},onUp=()=>{};
-function link(url){
+function link(full){
+  let url=full,user='',pass='';try{const u=new URL(full);user=decodeURIComponent(u.username);pass=decodeURIComponent(u.password);u.username='';u.password='';url=u.href}catch(e){}
   const L={url,ws:null,open:false,buf:new Uint8Array(0),timer:0,ping:0,wait:1500,dead:false,tries:0,why:''};
   const sub=()=>{if(L.open&&topicIn)try{L.ws.send(packet(0x82,cat(u8([0,1]),str(topicIn),u8([0]))))}catch(e){}};
   function retry(){if(L.dead)return;clearTimeout(L.timer);L.timer=setTimeout(connect,L.wait);L.wait=Math.min(10000,L.wait*1.6)}
@@ -34,7 +36,7 @@ function link(url){
   function connect(){
     if(L.dead)return;L.tries++;let ws;try{ws=new WebSocket(url,'mqtt')}catch(e){L.why='không mở được kết nối';retry();return}
     L.ws=ws;ws.binaryType='arraybuffer';L.buf=new Uint8Array(0);
-    ws.onopen=()=>{try{ws.send(packet(0x10,cat(str('MQTT'),u8([4,2,0,60]),str('hmdz_'+rid(12)))))}catch(e){}};
+    ws.onopen=()=>{try{ws.send(packet(0x10,user?cat(str('MQTT'),u8([4,0xC2,0,60]),str('hmdz_'+rid(12)),str(user),str(pass)):cat(str('MQTT'),u8([4,2,0,60]),str('hmdz_'+rid(12)))))}catch(e){}};
     ws.onmessage=e=>{if(L.ws!==ws||typeof e.data==='string')return;L.buf=cat(L.buf,new Uint8Array(e.data));parse(ws)};
     ws.onclose=e=>{if(L.ws!==ws)return;L.open=false;L.why='đóng với mã '+e.code;clearInterval(L.ping);retry()};
     ws.onerror=()=>{try{ws.close()}catch(e){}};
