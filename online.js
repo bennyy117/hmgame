@@ -110,12 +110,14 @@ window.onlineView=function(app,rawCode){
     status.textContent=can?'Mở một phòng rồi gửi mã phòng cho bạn. Khi đã ở trong phòng thì gửi luôn đường dẫn cũng được.':'Bạn đang ở chế độ chỉ xem nên không tạo hay tham gia phòng được. Hãy nhờ chủ trang chia sẻ với quyền chỉnh sửa hoặc đóng góp.';
     if(window.dqPendingRoom){const id=window.dqPendingRoom;window.dqPendingRoom=null;if(can&&GAMES.some(x=>x.id===id)){create(id);return}}
     const inp=h('input',{class:'num',id:'on-ma',type:'text',maxlength:4,autocomplete:'off',style:'width:120px;text-transform:uppercase','aria-label':'Mã phòng gồm bốn chữ cái'});
-    askBox.append(h('h2',{style:'font-size:20px'},'Mở phòng đấu trực tiếp'),h('div',{class:'choices',style:'width:100%'},Object.keys(AD).map(id=>{const g=GAMES.find(x=>x.id===id),a=AD[id];
+    const warn=h('p',{class:'note',role:'status'});
+    askBox.append(h('h2',{style:'font-size:20px'},'Bạn có mã phòng rồi? Nhập vào đây'),h('form',{class:'ask-num',onsubmit:e=>{e.preventDefault();const c=inp.value.toUpperCase().replace(/[^A-Z]/g,'');if(c.length===4)go('phong-'+c.toLowerCase());else warn.textContent='Mã phòng gồm đúng bốn chữ cái, ví dụ GWZH.'}},inp,h('button',{class:'btn primary',type:'submit'},'Vào phòng')),warn);
+    if(O.alone){window.DQ_NET.warm();const net=h('p',{class:'note'}),show=()=>{if(dead||!net.isConnected){clearInterval(iv);return}const l=window.DQ_NET.links();net.textContent=l[0]?`Đường truyền sẵn sàng: đã nối ${l[0]}/${l[1]} trạm chuyển tiếp.`:'Đang nối tới các trạm chuyển tiếp…'},iv=setInterval(show,1200);askBox.append(net);setTimeout(show,0)}
+    askBox.append(h('h2',{style:'font-size:20px;margin-top:10px'},'Mở phòng đấu trực tiếp'),h('div',{class:'choices',style:'width:100%'},Object.keys(AD).map(id=>{const g=GAMES.find(x=>x.id===id),a=AD[id];
       return h('button',{class:'choice',type:'button',disabled:!can,style:`--c:var(--${g.cat})`,onclick:()=>create(id)},window.icon?window.icon(g,46):h('span',{class:'pip'}),h('span',{class:'choice-text'},h('b',null,g.name),h('small',null,g.desc),h('small',{class:'tag net',style:'justify-self:start;margin-top:5px'},seatText(a))))})),
       h('h2',{style:'font-size:20px;margin-top:10px'},'Mở phòng thi điểm'),h('p',{class:'note'},'Dành cho mấy trò còn lại: mỗi bạn tự chơi trên máy mình với cùng một đề, bảng điểm cập nhật theo từng người.'),
-      h('div',{class:'row'},GAMES.filter(x=>!AD[x.id]).map(x=>h('button',{class:'btn',type:'button',disabled:!can,style:'font-size:14px;padding:7px 12px',onclick:()=>create(x.id)},x.name))),
-      h('h2',{style:'font-size:20px;margin-top:10px'},'Có mã phòng rồi?'),h('form',{class:'ask-num',onsubmit:e=>{e.preventDefault();const c=inp.value.toUpperCase().replace(/[^A-Z]/g,'');if(c.length===4)go('phong-'+c.toLowerCase())}},inp,h('button',{class:'btn primary',type:'submit'},'Vào phòng')));
-    info.append(h('p',{class:'note'},O.alone?'Không cần tài khoản: ai có đường dẫn trang này đều vào chơi được. Dữ liệu phòng nằm trên máy của chủ phòng và các máy khác nối thẳng tới đó, nên chủ phòng phải mở trang suốt ván, và một số mạng (công ty, trường học) có thể chặn kiểu kết nối này. Đây là chỗ chơi vui giữa bạn bè chứ không chống gian lận.':'Ai chơi được: bạn bè phải có tài khoản Claude và được bạn chia sẻ trang này với quyền ghi dữ liệu (chỉnh sửa hoặc đóng góp). Người chỉ có quyền xem thì theo dõi được nhưng không tham gia được. Lựa chọn của mỗi người được lưu trong kho dữ liệu chung, nên đây là chỗ chơi vui giữa bạn bè chứ không chống gian lận.'));
+      h('div',{class:'row'},GAMES.filter(x=>!AD[x.id]).map(x=>h('button',{class:'btn',type:'button',disabled:!can,style:'font-size:14px;padding:7px 12px',onclick:()=>create(x.id)},x.name))),);
+    info.append(h('p',{class:'note'},O.alone?'Không cần tài khoản: ai có đường dẫn trang này đều vào chơi được. Dữ liệu phòng nằm trên máy của chủ phòng nên chủ phòng phải mở trang suốt ván. Các máy trao đổi với nhau qua trạm chuyển tiếp công cộng, nên Wi-Fi hay 4G, 5G đều chơi được. Đây là chỗ chơi vui giữa bạn bè chứ không chống gian lận.':'Ai chơi được: bạn bè phải có tài khoản Claude và được bạn chia sẻ trang này với quyền ghi dữ liệu (chỉnh sửa hoặc đóng góp). Người chỉ có quyền xem thì theo dõi được nhưng không tham gia được. Lựa chọn của mỗi người được lưu trong kho dữ liệu chung, nên đây là chỗ chơi vui giữa bạn bè chứ không chống gian lận.'));
   }
   async function create(game){
     status.textContent='Đang mở phòng…';
@@ -130,7 +132,7 @@ window.onlineView=function(app,rawCode){
   }
   function open(){
     if(O.db.join&&!open.ready){status.textContent='Đang gõ cửa nhà chủ phòng…';
-      O.db.join(code).then(()=>{if(!dead){open.ready=true;open()}}).catch(()=>{if(!dead)status.textContent='Không vào được phòng này. Mã phòng phải đúng và chủ phòng phải đang mở trang; một số mạng chặn kiểu kết nối trực tiếp này.'});return}
+      O.db.join(code).then(()=>{if(!dead){open.ready=true;open()}}).catch(()=>{if(!dead)status.textContent='Không vào được phòng này. Bạn xem lại mã phòng, và nhắn chủ phòng mở lại trang phòng rồi thử lại nha.'});return}
     const ref=O.db.doc('rooms/'+code);R={ref,room:undefined,seats:[],moves:{},fresh:false};
     const err=()=>{if(!dead){clearTimeout(loadTimer);note='Rớt kết nối với phòng mất rồi. Bạn mở lại trang giúp nha.';sig='';paint()}};
     loadTimer=setTimeout(()=>{if(!dead&&R.room===undefined){status.textContent='Chưa tải được dữ liệu phòng. Mạng có thể đang chậm, trang sẽ tự cập nhật khi có dữ liệu.'}},10000);

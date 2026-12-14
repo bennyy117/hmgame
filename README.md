@@ -13,7 +13,7 @@ Không cần biến môi trường nào.
 ## Chơi với bạn bè qua mạng
 
 - Ở trang đầu chọn "Bạn bè, qua mạng", gõ tên hiển thị, tạo phòng rồi gửi cho bạn mã phòng 4 chữ cái, hoặc gửi luôn đường dẫn trang khi đang ở trong phòng (dạng `.../#phong-abcd`).
-- Không cần tài khoản. Các máy nối thẳng với nhau bằng WebRTC qua thư viện PeerJS (`peerjs.min.js`, giấy phép MIT) và máy chủ ghép nối công cộng miễn phí của PeerJS.
+- Không cần tài khoản. Chủ phòng giữ dữ liệu phòng trong trình duyệt; các máy trao đổi tin qua vài trạm chuyển tiếp MQTT công cộng bằng WebSocket (mã trong `net.js`, không dùng thư viện ngoài), nên Wi-Fi hay mạng di động đều chơi được.
 - Dữ liệu phòng nằm trong trình duyệt của chủ phòng, nên chủ phòng phải mở trang suốt ván. Nếu chủ phòng tải lại trang, phòng được khôi phục trong cùng thẻ trình duyệt.
 - Một số mạng (công ty, trường học, vài mạng di động) chặn kết nối trực tiếp; khi đó hãy thử mạng khác.
 - Lựa chọn của mỗi người được gửi cho chủ phòng dưới dạng dữ liệu thường, nên đây là chỗ chơi vui giữa bạn bè chứ không chống gian lận.
