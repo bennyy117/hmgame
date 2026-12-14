@@ -94,6 +94,29 @@ window.onlineView=function(app,rawCode){
   let busy=false,redo=false,dead=false,R=null,unsubs=[],sig='',askKey='',loadTimer=0,doneRound=-1,note='',duelStop=null,duelRand=null,botTimer=0,botRound=-1,stopAsk=-1,goneFor='';
   const status=h('p',{class:'status','aria-live':'polite'}),askBox=h('div',{class:'game'}),info=h('div',{class:'game',style:'margin-top:18px'}),acts=h('div',{class:'actions',style:'margin-top:16px'});
   app.append(h('a',{class:'back',href:code?'#phong':'#'},code?'← Danh sách phòng':'← Quay lại'),h('h1',{class:'page-title',style:'font-size:clamp(28px,5vw,42px);margin-bottom:14px'},code?'Phòng '+code:'Rủ bạn chơi qua mạng'),status,askBox,info,acts);
+  /* Trò chuyện trong phòng. Mỗi người giữ 8 tin gần nhất của mình trong tài liệu rooms/<mã>/chat/<id của mình>; mọi máy gộp lại theo giờ gửi. */
+  const chatLog=h('div',{class:'chat-log',role:'log','aria-live':'polite','aria-label':'Tin nhắn trong phòng',tabindex:0}),
+    chatIn=h('input',{class:'num',type:'text',maxlength:200,autocomplete:'off',enterkeyhint:'send',placeholder:'Nhắn gì đó cho cả phòng…','aria-label':'Tin nhắn gửi cả phòng'}),
+    chat=h('form',{class:'chat',hidden:true,onsubmit:e=>{e.preventDefault();chatSend()}},h('h2',{class:'chat-t'},'Trò chuyện'),chatLog,h('div',{class:'chat-f'},chatIn,h('button',{class:'btn primary',type:'submit'},'Gửi')));
+  let chatDocs={},chatMine=[],chatTop=0,chatSeen=-1,chatAt=0,chatOut=[];
+  if(code)app.append(chat);
+  function chatPaint(){
+    const all=[];Object.keys(chatDocs).forEach(id=>{if(chatOut.includes(id))return;const d=chatDocs[id]||{},nm=String(d.name||names[id]||'Một bạn').slice(0,24);
+      (Array.isArray(d.m)?d.m:[]).slice(-8).forEach(x=>{if(Array.isArray(x)&&typeof x[1]==='string'&&x[1])all.push({t:Number(x[0])||0,id,nm,text:x[1].slice(0,200)})})});
+    all.sort((a,b)=>a.t-b.t||(a.id<b.id?-1:1));const show=all.slice(-40),top=show.length?show[show.length-1].t:0;
+    const stick=chatLog.scrollHeight-chatLog.scrollTop-chatLog.clientHeight<40;
+    chatLog.replaceChildren(...(show.length?show.map(m=>h('p',{class:m.id===O.uid?'me':''},h('b',null,(m.id===O.uid?'Bạn':m.nm)+': '),m.text)):[h('p',{class:'note'},'Chưa ai nói gì. Bạn mở lời trước đi nè.')]));
+    if(stick)chatLog.scrollTop=chatLog.scrollHeight;
+    if(chatSeen>=0&&top>chatSeen&&show[show.length-1].id!==O.uid&&typeof sfx!=='undefined')sfx.tap();
+    chatSeen=top;chatTop=Math.max(chatTop,top);
+  }
+  function chatSend(){
+    const text=chatIn.value.replace(/\s+/g,' ').trim().slice(0,200);if(!text||!R||!R.ref||Date.now()-chatAt<600)return;chatAt=Date.now();
+    chatMine=chatMine.concat([[Math.max(Date.now(),chatTop+1),text]]).slice(-8);chatIn.value='';
+    const nm=String((O.alone?window.DQ_NET.nick():names[O.uid])||(O.alone?'Khách '+O.uid.slice(0,3):'')).slice(0,24);
+    chatDocs[O.uid]={name:nm,m:chatMine};chatPaint();chatLog.scrollTop=chatLog.scrollHeight;
+    R.ref.collection('chat').doc(O.uid).set({name:nm,m:chatMine}).catch(fail);
+  }
   const fail=e=>{note=e&&e.code==='invalid_argument'?'Trang không cho bạn ghi dữ liệu. Chủ trang cần chia sẻ trang này cho bạn với quyền chỉnh sửa hoặc đóng góp, không phải chỉ xem.':'Không ghi được dữ liệu, thử lại sau ít phút.';sig='';paint()};
   const seat=()=>O.alone?{t:Date.now(),name:window.DQ_NET.nick()||'Khách '+O.uid.slice(0,3)}:{t:Date.now()};
   const label=(order,i)=>isBot(order[i])?'Bot '+(BOTN[+String(order[i]).slice(4)-1]||order[i]):(names[order[i]]||'Người chơi '+(i+1))+(order[i]===O.uid?' (bạn)':'');
@@ -139,6 +162,8 @@ window.onlineView=function(app,rawCode){
     unsubs.push(ref.onSnapshot(s=>{if(!s.exists&&s.metadata&&s.metadata.fromCache)return;clearTimeout(loadTimer);R.room=s.exists?s.data():null;paint()},err));
     unsubs.push(ref.collection('seats').onSnapshot(q=>{R.seats=q.docs.map(d=>({id:d.id,t:Number((d.data()||{}).t)||0,name:String((d.data()||{}).name||'').slice(0,24)})).sort((a,b)=>a.t-b.t||(a.id<b.id?-1:1));loadNames(R.seats.map(s=>s.id));R.seats.forEach(x=>{if(x.name&&!names[x.id])names[x.id]=x.name});paint()},err));
     unsubs.push(ref.collection('moves').onSnapshot(q=>{R.moves={};q.docs.forEach(d=>{R.moves[d.id]=d.data()||{}});paint()},err));
+    unsubs.push(ref.collection('chat').onSnapshot(q=>{const mine=chatDocs[O.uid];chatDocs={};q.docs.forEach(d=>{chatDocs[d.id]=d.data()||{}});
+      const got=chatDocs[O.uid];if(got&&Array.isArray(got.m)&&!chatMine.length)chatMine=got.m.slice(-8);else if(mine&&chatMine.length)chatDocs[O.uid]=mine;chatPaint()},()=>{}));
   }
   const keep=d=>{const k=R.room&&R.room.kicked;if(k&&k.length&&!('kicked' in d))d.kicked=k;return d};
   const write=data=>R.ref.set(keep(data)).catch(fail);
@@ -156,6 +181,7 @@ window.onlineView=function(app,rawCode){
     if(!room){status.textContent='Không thấy phòng này đâu hết. Bạn xem lại mã phòng nha.';askBox.replaceChildren();info.replaceChildren();acts.replaceChildren();return}
     const g=GAMES.find(x=>x.id===room.game),ad=AD[room.game]||DUEL;if(!g)throw new Error('game');
     const kicked=Array.isArray(room.kicked)?room.kicked.map(String):[],out=kicked.includes(O.uid);
+    chat.hidden=out;if(kicked.join()!==chatOut.join()){chatOut=kicked;chatPaint()}
     const host=room.host===O.uid,seated=!out&&R.seats.some(x=>x.id===O.uid),ids=R.seats.map(x=>x.id).filter(id=>!kicked.includes(id));
     if(room.status==='lobby'){
       askKey='';stopDuel();askBox.replaceChildren();

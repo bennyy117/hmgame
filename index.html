@@ -157,6 +157,15 @@ footer a{margin:0 8px;font-weight:800;color:#e3e9ff}
 .btn:active:not(:disabled){translate:0 3px;box-shadow:none}
 .btn.primary{background:var(--glow)}
 .seat-act{display:inline-flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.chat{margin-top:26px;border-top:2px dashed var(--line);padding-top:16px}
+.chat[hidden]{display:none}
+.chat-t{font:800 20px/1.2 var(--display);margin:0 0 10px}
+.chat-log{max-height:230px;overflow-y:auto;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:10px 14px;margin-bottom:10px}
+.chat-log p{margin:0 0 6px;line-height:1.45;overflow-wrap:anywhere}
+.chat-log p:last-child{margin-bottom:0}
+.chat-log p.me b{color:var(--memory)}
+.chat-f{display:flex;gap:10px}
+.chat-f .num{flex:1;min-width:0;width:auto;font-size:16px}
 .btn.kick{font-size:13px;padding:2px 11px;box-shadow:0 2px 0 var(--text)}
 .btn.primary:hover:not(:disabled){background:color-mix(in srgb,var(--glow) 80%,#fff)}
 .btn:disabled{opacity:.42;cursor:default;box-shadow:none}
@@ -218,7 +227,7 @@ button.peg{cursor:pointer}
     <p class="note">Bài tải lên được lưu trên trang và phát cho tất cả mọi người mở hmdz, ở máy nào cũng vậy, cho tới khi có người đổi bài khác.</p>
     <div class="actions">
       <button class="btn primary" id="nhac-pick" type="button">Chọn file nhạc và tải lên</button>
-      <button class="btn" id="nhac-reset" type="button">Bỏ bài này, dùng lại bản piano</button>
+      <button class="btn" id="nhac-reset" type="button">Reset mặc định</button>
     </div>
     <input type="file" id="nhac-file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.wav,.webm,.flac" hidden>
     <p id="nhac-tt" role="status" aria-live="polite"></p>
@@ -229,7 +238,6 @@ button.peg{cursor:pointer}
   <p>hmdz có 82 trò vắt óc, luyện trí nhớ, đấu tay đôi và cân não. Mở lên là chơi, khỏi cài gì hết.</p>
   <p><a href="#tro-choi">Tủ trò chơi</a><a href="#phong">Rủ bạn chơi qua mạng</a><a href="#ky-luc">Kỷ lục</a></p>
   <p>Kỷ lục chỉ lưu trên trình duyệt này thôi nha.</p>
-  <p>Tiếng đàn piano: bộ Salamander Grand Piano của Alexander Holm, giấy phép <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</p>
 </footer>
 
 <script>
@@ -414,7 +422,7 @@ async function siteReset(){
   catch(e){siteSay((e&&e.message)||'Chưa bỏ được. Bạn thử lại nha.')}
   siteBusy(false);
 }
-function setSound(on){soundOn=on;$('#sound').setAttribute('aria-checked',on);try{localStorage.setItem('domdom-am',on?'1':'0')}catch(x){}if(on)wakeMusic();else musicStop()}
+function setSound(on){soundOn=on;$('#sound').setAttribute('aria-checked',on);try{localStorage.setItem('domdom-nhac',on?'1':'0')}catch(x){}if(on)wakeMusic();else musicStop()}
 function pianoOff(){if(music.on){music.on=false;clearInterval(music.timer);try{musBus.gain.setTargetAtTime(0,actx.currentTime,.12)}catch(e){}}}
 /* bật nhạc: có bài chủ trang tải lên thì phát bài đó; không thì chờ tải tiếng đàn thật (tối đa 8 giây) rồi đánh bản piano */
 function wakeMusic(){
@@ -429,22 +437,25 @@ function musicStop(){
   if(!music.on)return;music.on=false;clearInterval(music.timer);
   try{musBus.gain.cancelScheduledValues(actx.currentTime);musBus.gain.setTargetAtTime(0,actx.currentTime,.12)}catch(e){}
 }
-try{soundOn=localStorage.getItem('domdom-am')==='1'}catch(e){}
+/* nhạc và tiếng bấm bật sẵn; chỉ tắt khi người chơi tự gạt công tắc */
+soundOn=true;try{soundOn=localStorage.getItem('domdom-nhac')!=='0'}catch(e){}
 $('#sound').setAttribute('aria-checked',soundOn);
 $('#sound').addEventListener('click',()=>setSound(!soundOn));
-/* công tắc tiếng bấm: ai chưa chọn bao giờ thì đi theo công tắc nhạc như trước đây */
-try{const v=localStorage.getItem('domdom-fx');fxOn=v===null?soundOn:v==='1'}catch(e){}
+fxOn=true;try{fxOn=localStorage.getItem('domdom-fx')!=='0'}catch(e){}
 $('#fx').setAttribute('aria-checked',fxOn);
 $('#fx').addEventListener('click',()=>{fxOn=!fxOn;$('#fx').setAttribute('aria-checked',fxOn);try{localStorage.setItem('domdom-fx',fxOn?'1':'0')}catch(x){}sfx.tap()});
-site.ready=siteLoad().catch(()=>{site.api=false}).then(()=>{site.known=true;siteShow();if(soundOn&&music.on&&site.url)wakeMusic()});
+site.ready=siteLoad().catch(()=>{site.api=false}).then(()=>{site.known=true;siteShow();if(soundOn)wakeMusic()});   /* vào trang là thử phát nhạc luôn */
 $('#nhac-open').addEventListener('click',()=>{siteSay('');siteShow();const d=$('#nhac');if(d.showModal)d.showModal();else d.setAttribute('open','');siteLoad(true).catch(()=>{})});
 $('#nhac-close').addEventListener('click',()=>{const d=$('#nhac');if(d.close)d.close();else d.removeAttribute('open')});
 $('#nhac-pick').addEventListener('click',()=>$('#nhac-file').click());
 $('#nhac-file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)siteUpload(f)});
 $('#nhac-reset').addEventListener('click',siteReset);
 try{indexedDB.deleteDatabase('domdom-nhac')}catch(e){}
-/* trình duyệt chỉ cho phát tiếng sau khi người dùng chạm vào trang, nên nếu lần trước đang bật thì chờ cú chạm đầu tiên */
-if(soundOn){const wake=()=>{removeEventListener('pointerdown',wake,true);removeEventListener('keydown',wake,true);if(soundOn)wakeMusic()};addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)}
+/* Nhiều trình duyệt chặn tiếng cho tới khi người dùng chạm vào trang. Nếu lần thử lúc mở trang bị chặn thì cú chạm, cú bấm hay phím đầu tiên sẽ bật nhạc. */
+const musicLive=()=>site.url&&!site.bad?!!site.el&&!site.el.paused:music.on&&!!actx&&actx.state==='running';
+{const evs=['pointerdown','touchend','click','keydown'],off=()=>evs.forEach(n=>removeEventListener(n,kick,true));
+ function kick(e){if(!soundOn||musicLive()){off();return}if(e&&e.target&&e.target.closest&&e.target.closest('#sound'))return;wakeMusic();setTimeout(()=>{if(musicLive())off()},700)}
+ evs.forEach(n=>addEventListener(n,kick,true))}
 document.addEventListener('visibilitychange',()=>{if(site.url&&!site.bad&&soundOn){if(document.hidden)site.el.pause();else site.el.play().catch(()=>{})}if(!actx||!music.on)return;try{if(document.hidden)actx.suspend();else actx.resume()}catch(e){}});
 
 /* ---------- kỷ lục (chỉ trên trình duyệt này) ---------- */
