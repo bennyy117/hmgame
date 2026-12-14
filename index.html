@@ -36,9 +36,16 @@ header,main,footer{position:relative;z-index:1}
 .brand canvas{height:76px;width:auto;flex:none;margin:-22px -4px -10px -8px;transition:rotate .2s}
 .brand:hover canvas{rotate:-8deg}
 .top nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.top nav a,.sound{color:#e3e9ff;text-decoration:none;font-weight:800;font-size:15.5px;padding:7px 14px;border-radius:999px;border:2px solid transparent}
+.top nav a,.sound,.navbtn{color:#e3e9ff;text-decoration:none;font-weight:800;font-size:15.5px;padding:7px 14px;border-radius:999px;border:2px solid transparent}
 .top nav a:hover{background:rgba(255,255,255,.13)}
 .top nav a[aria-current]{background:var(--glow);color:var(--text)}
+.navbtn{background:none;cursor:pointer;font-family:inherit}
+.navbtn:hover{background:rgba(255,255,255,.13)}
+.sheet{border:2.5px solid var(--text);border-radius:26px;background:var(--bg);color:var(--text);box-shadow:0 8px 0 #5a62d9;padding:24px 26px;max-width:min(440px,calc(100vw - 32px))}
+.sheet::backdrop{background:rgba(10,13,29,.6)}
+.sheet h2{font:800 26px/1.1 var(--display);margin:0 0 10px}
+.sheet p{margin:0 0 12px;line-height:1.5}
+.sheet .actions{margin:4px 0 14px}
 .sound{display:inline-flex;align-items:center;gap:9px;background:none;cursor:pointer;margin-left:4px;padding-right:8px;font-family:inherit}
 .sound:hover{background:rgba(255,255,255,.13)}
 .sound i{position:relative;flex:none;width:46px;height:26px;border-radius:999px;border:2.5px solid #e3e9ff;background:rgba(255,255,255,.1);transition:background .15s,border-color .15s}
@@ -56,6 +63,7 @@ header,main,footer{position:relative;z-index:1}
     <a href="#tro-choi">Tủ trò chơi</a>
     <a href="#phong">Rủ bạn</a>
     <a href="#ky-luc">Kỷ lục</a>
+    <button class="navbtn" id="nhac-open" type="button">Nhạc nền</button>
     <button class="sound" id="sound" type="button" role="switch" aria-checked="false">Âm thanh<i aria-hidden="true"></i></button>
   </nav>
 </header>
@@ -200,6 +208,17 @@ button.peg{cursor:pointer}
 .goban button.win{background:color-mix(in srgb,var(--glow) 40%,transparent)}
 .goban button:focus-visible{outline-offset:-2px}
 </style>
+<dialog class="sheet" id="nhac" aria-labelledby="nhac-t">
+  <h2 id="nhac-t">Nhạc nền</h2>
+  <p id="nhac-now" role="status"></p>
+  <div class="actions">
+    <button class="btn primary" id="nhac-pick" type="button">Chọn file nhạc trên máy</button>
+    <button class="btn" id="nhac-reset" type="button">Dùng nhạc của trang</button>
+  </div>
+  <input type="file" id="nhac-file" accept="audio/*" hidden>
+  <p class="note">File bạn chọn chỉ nằm trong trình duyệt này và chỉ phát cho riêng bạn, không gửi lên trang hay cho ai khác.</p>
+  <button class="btn" id="nhac-close" type="button">Xong</button>
+</dialog>
 <footer>
   <p>hmdz có 82 trò vắt óc, luyện trí nhớ, đấu tay đôi và cân não. Mở lên là chơi, khỏi cài gì hết.</p>
   <p><a href="#tro-choi">Tủ trò chơi</a><a href="#phong">Rủ bạn chơi qua mạng</a><a href="#ky-luc">Kỷ lục</a></p>
@@ -322,17 +341,41 @@ function musicStart(){
     music.timer=setInterval(musicTick,150);musicTick()}catch(e){music.on=false}
 }
 /* bật nhạc: chờ tải tiếng đàn thật (tối đa 8 giây) rồi mới đánh, để không bị đổi tiếng giữa chừng */
-function wakeMusic(){try{audio()}catch(e){return}Promise.race([loadPiano(),new Promise(r=>setTimeout(r,8000))]).then(()=>{if(soundOn)musicStart()})}
+/* Nhạc riêng: người chơi chọn một file nhạc trên máy mình. File được giữ trong IndexedDB của trình duyệt này và phát tại chỗ, không gửi đi đâu. */
+const own={el:null,url:'',name:''};
+function ownDb(mode,fn){return new Promise((ok,no)=>{try{const r=indexedDB.open('domdom-nhac',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>no(r.error);
+  r.onsuccess=()=>{try{const tx=r.result.transaction('f',mode),q=fn(tx.objectStore('f'));tx.oncomplete=()=>ok(q&&q.result);tx.onerror=tx.onabort=()=>no(tx.error)}catch(e){no(e)}}}catch(e){no(e)}})}
+function ownSet(blob,name){
+  if(!own.el){own.el=new Audio();own.el.loop=true;own.el.volume=.5;own.el.addEventListener('error',()=>{if(!own.url)return;ownSet(null);ownDb('readwrite',st=>st.delete('track')).catch(()=>{});ownShow('Trình duyệt không phát được file này. Bạn thử một file MP3 khác nha.');if(soundOn)wakeMusic()})}
+  own.el.pause();if(own.url)URL.revokeObjectURL(own.url);
+  own.url=blob?URL.createObjectURL(blob):'';own.name=blob?String(name||'nhạc của bạn').slice(0,80):'';
+  if(blob)own.el.src=own.url;else own.el.removeAttribute('src');
+}
+function ownShow(msg){$('#nhac-now').textContent=msg||(own.url?'Đang dùng nhạc của bạn: '+own.name:'Đang dùng nhạc của trang: bản piano “Nắng qua kẽ lá”.');$('#nhac-reset').disabled=!own.url}
+function setSound(on){soundOn=on;$('#sound').setAttribute('aria-checked',on);try{localStorage.setItem('domdom-am',on?'1':'0')}catch(x){}if(on)wakeMusic();else musicStop()}
+function wakeMusic(){
+  if(own.url){if(music.on){music.on=false;clearInterval(music.timer);try{musBus.gain.setTargetAtTime(0,actx.currentTime,.12)}catch(e){}}own.el.play().catch(()=>{});return}
+  try{audio()}catch(e){return}Promise.race([loadPiano(),new Promise(r=>setTimeout(r,8000))]).then(()=>{if(soundOn&&!own.url)musicStart()})}
 function musicStop(){
+  if(own.el)own.el.pause();
   if(!music.on)return;music.on=false;clearInterval(music.timer);
   try{musBus.gain.cancelScheduledValues(actx.currentTime);musBus.gain.setTargetAtTime(0,actx.currentTime,.12)}catch(e){}
 }
 try{soundOn=localStorage.getItem('domdom-am')==='1'}catch(e){}
 $('#sound').setAttribute('aria-checked',soundOn);
-$('#sound').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.setAttribute('aria-checked',soundOn);try{localStorage.setItem('domdom-am',soundOn?'1':'0')}catch(x){}if(soundOn){sfx.tap();wakeMusic()}else musicStop()});
+$('#sound').addEventListener('click',()=>{setSound(!soundOn);if(soundOn)sfx.tap()});
+$('#nhac-open').addEventListener('click',()=>{ownShow();const d=$('#nhac');if(d.showModal)d.showModal();else d.setAttribute('open','')});
+$('#nhac-close').addEventListener('click',()=>{const d=$('#nhac');if(d.close)d.close();else d.removeAttribute('open');if(soundOn)wakeMusic()});
+$('#nhac-pick').addEventListener('click',()=>$('#nhac-file').click());
+$('#nhac-file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>40*1024*1024){ownShow('File này lớn quá. Bạn chọn file dưới 40 MB nha.');return}
+  ownSet(f,f.name);ownShow();ownDb('readwrite',st=>st.put({blob:f,name:f.name},'track')).catch(()=>{ownShow('Đang dùng nhạc của bạn: '+own.name+'. Trình duyệt không cho lưu lại, nên lần sau mở trang bạn chọn lại file nha.')});
+  setSound(true)});
+$('#nhac-reset').addEventListener('click',()=>{ownSet(null);ownDb('readwrite',st=>st.delete('track')).catch(()=>{});ownShow();if(soundOn)wakeMusic()});
+ownDb('readonly',st=>st.get('track')).then(v=>{if(v&&v.blob&&!own.url){ownSet(v.blob,v.name);if(music.on)wakeMusic()}}).catch(()=>{});
 /* trình duyệt chỉ cho phát tiếng sau khi người dùng chạm vào trang, nên nếu lần trước đang bật thì chờ cú chạm đầu tiên */
 if(soundOn){const wake=()=>{removeEventListener('pointerdown',wake,true);removeEventListener('keydown',wake,true);if(soundOn)wakeMusic()};addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)}
-document.addEventListener('visibilitychange',()=>{if(!actx||!music.on)return;try{if(document.hidden)actx.suspend();else actx.resume()}catch(e){}});
+document.addEventListener('visibilitychange',()=>{if(own.url&&soundOn){if(document.hidden)own.el.pause();else own.el.play().catch(()=>{})}if(!actx||!music.on)return;try{if(document.hidden)actx.suspend();else actx.resume()}catch(e){}});
 
 /* ---------- kỷ lục (chỉ trên trình duyệt này) ---------- */
 let memRecs={};
