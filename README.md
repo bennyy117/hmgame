@@ -1,4 +1,4 @@
-# hmgame (hmdz)
+# hmdz
 
 Trang tĩnh gồm 82 trò chơi trí tuệ, không cần bước build và không cần máy chủ riêng.
 
@@ -25,3 +25,9 @@ Không cần biến môi trường nào.
 - `online*.js`: phòng chơi qua mạng và luật của các trò chơi được qua mạng.
 - `net.js`: kênh nối trực tiếp dùng khi trang chạy ngoài claude.ai.
 - `games.css`: kiểu của các trò.
+
+## Âm thanh
+
+Nhạc nền là giai điệu hmdz tự soạn, phát bằng 21 nốt đàn thu sẵn trong thư mục `piano/`.
+Các nốt này lấy từ bộ Salamander Grand Piano của Alexander Holm (đàn Yamaha C5),
+giấy phép CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
