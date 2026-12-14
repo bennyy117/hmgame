@@ -1,13 +1,11 @@
-/* Nhạc nền chung của trang hmdz.
-   GET  /api/nhac                      -> { track: {url,name,size,t} | null, hasCode }
-   POST { action:'ma',   code }        -> kiểm tra mã bí mật (lần đầu thì đặt mã)
+/* Nhạc nền chung của trang hmdz. Ai mở trang cũng đổi được nhạc, không cần mã.
+   GET  /api/nhac                -> { track: {url,name,size,t} | null }
    POST { type:'blob.generate-client-token', ... } -> cấp vé để trình duyệt tải file thẳng lên kho (thư viện @vercel/blob gọi)
-   POST { action:'chot', code, url }   -> chọn bài vừa tải làm nhạc nền, dọn các bài cũ
-   POST { action:'xoa',  code }        -> bỏ nhạc đã tải, trang quay về bản piano có sẵn
-   File nhạc nằm trong kho Vercel Blob dưới thư mục nhac/. Mã bí mật không lưu ở đâu cả, chỉ lưu dấu vân tay scrypt của nó trong quan-tri/. */
-import { list, put, del } from '@vercel/blob';
+   POST { action:'chot', url }   -> chọn bài vừa tải làm nhạc nền, dọn các bài cũ
+   POST { action:'xoa' }         -> bỏ nhạc đã tải, trang quay về bản piano có sẵn
+   File nhạc nằm trong kho Vercel Blob dưới thư mục nhac/. Kho lúc nào cũng chỉ giữ bài mới nhất (và bài đang tải dở), nên không phình ra được. */
+import { list, del } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
-import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const EXT = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm', flac: 'audio/flac' };
 const TYPES = [...new Set(Object.values(EXT)), 'audio/mp3', 'audio/x-m4a', 'audio/x-wav', 'audio/wave', 'audio/x-flac'];
@@ -16,7 +14,6 @@ const PATH = new RegExp('^nhac/\\d{13}\\.[A-Za-z0-9_-]{1,400}\\.(' + Object.keys
 
 class Loi extends Error { constructor(m, status = 400) { super(m); this.status = status; } }
 const tra = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
-const nghi = ms => new Promise(r => setTimeout(r, ms));
 
 function tenBai(pathname) {
   const m = /^nhac\/\d{13}\.([A-Za-z0-9_-]+)\.[a-z0-9]+$/.exec(pathname);
@@ -27,30 +24,16 @@ const moiNhat = (a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt);
 
 async function xem() {
   const { blobs } = await list({ limit: 200 });
-  const nhac = blobs.filter(b => b.pathname.startsWith('nhac/')).sort(moiNhat);
-  const ma = blobs.filter(b => b.pathname.startsWith('quan-tri/')).sort(moiNhat).reverse();   /* bản ghi mã cũ nhất là bản có hiệu lực */
-  return { nhac, ma };
+  return { nhac: blobs.filter(b => b.pathname.startsWith('nhac/')).sort(moiNhat), thua: blobs.filter(b => !b.pathname.startsWith('nhac/')) };
 }
-function trangThai({ nhac, ma }) {
+const trangThai = ({ nhac }) => {
   const b = nhac[0];
-  return { track: b ? { url: b.url, name: tenBai(b.pathname), size: b.size, t: new Date(b.uploadedAt).getTime() } : null, hasCode: ma.length > 0 };
-}
-
-/* Đúng mã thì qua. Chưa ai đặt mã thì mã này thành mã của trang. */
-async function soatMa(code, kho) {
-  if (typeof code !== 'string' || code.length > 200) throw new Loi('Bạn chưa nhập mã bí mật.');
-  if (!kho.ma.length) {
-    if (code.length < 8) throw new Loi('Mã bí mật cần ít nhất 8 ký tự.');
-    const s = randomBytes(16), h = scryptSync(code, s, 32);
-    const b = await put('quan-tri/ma.json', JSON.stringify({ s: s.toString('hex'), h: h.toString('hex'), t: Date.now() }), { access: 'public', addRandomSuffix: true, contentType: 'application/json', cacheControlMaxAge: 60 });
-    kho.ma.push({ pathname: b.pathname, url: b.url, uploadedAt: new Date().toISOString() });
-    return 'moi';
-  }
-  let rec;
-  try { const r = await fetch(kho.ma[0].url, { cache: 'no-store' }); if (!r.ok) throw 0; rec = await r.json(); } catch { throw new Loi('Chưa đọc được bản ghi mã của trang. Bạn thử lại sau ít phút nha.', 503); }
-  const h = scryptSync(code, Buffer.from(String(rec.s), 'hex'), 32), want = Buffer.from(String(rec.h), 'hex');
-  if (want.length !== h.length || !timingSafeEqual(h, want)) { await nghi(700); throw new Loi('Mã bí mật chưa đúng.', 403); }
-  return 'dung';
+  return { track: b ? { url: b.url, name: tenBai(b.pathname), size: b.size, t: new Date(b.uploadedAt).getTime() } : null };
+};
+/* giữ lại các bài trong danh sách giu, xoá hết phần còn lại (kể cả file lạ ngoài thư mục nhac/) */
+async function don(kho, giu) {
+  const bo = [...kho.nhac.filter(b => !giu.includes(b)), ...kho.thua].map(b => b.url);
+  if (bo.length) await del(bo);
 }
 
 export default {
@@ -65,10 +48,10 @@ export default {
       if (body.type === 'blob.generate-client-token') {
         const out = await handleUpload({
           body, request,
-          onBeforeGenerateToken: async (pathname, clientPayload) => {
+          onBeforeGenerateToken: async pathname => {
             if (!PATH.test(pathname)) throw new Loi('Tên file không hợp lệ.');
-            let code; try { code = JSON.parse(clientPayload || '{}').code; } catch { code = null; }
-            await soatMa(code, await xem());
+            const kho = await xem();
+            await don(kho, kho.nhac.slice(0, 1));   /* chỉ để lại bài đang dùng trước khi nhận bài mới */
             return { allowedContentTypes: TYPES, maximumSizeInBytes: MAX, addRandomSuffix: false, tokenPayload: '' };
           },
         });
@@ -77,18 +60,15 @@ export default {
       if (body.type) throw new Loi('Yêu cầu không hợp lệ.');
 
       const kho = await xem();
-      const kq = await soatMa(body.code, kho);
-      if (body.action === 'ma') return tra({ ok: true, moi: kq === 'moi', ...trangThai(kho) });
       if (body.action === 'chot') {
         const giu = kho.nhac.find(b => b.url === body.url);
         if (!giu) throw new Loi('Chưa thấy bài vừa tải trong kho. Bạn tải lại giúp mình nha.', 409);
-        const bo = kho.nhac.filter(b => b !== giu).map(b => b.url);
-        if (bo.length) await del(bo);
-        return tra({ ok: true, ...trangThai({ nhac: [giu], ma: kho.ma }) });
+        await don(kho, [giu]);
+        return tra({ ok: true, ...trangThai({ nhac: [giu] }) });
       }
       if (body.action === 'xoa') {
-        if (kho.nhac.length) await del(kho.nhac.map(b => b.url));
-        return tra({ ok: true, ...trangThai({ nhac: [], ma: kho.ma }) });
+        await don(kho, []);
+        return tra({ ok: true, ...trangThai({ nhac: [] }) });
       }
       throw new Loi('Yêu cầu không hợp lệ.');
     } catch (e) {

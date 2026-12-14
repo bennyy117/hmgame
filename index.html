@@ -46,10 +46,6 @@ header,main,footer{position:relative;z-index:1}
 .sheet h2{font:800 26px/1.1 var(--display);margin:0 0 10px}
 .sheet p{margin:0 0 12px;line-height:1.5}
 .sheet .actions{margin:4px 0 14px}
-.sheet details{margin:0 0 14px;border-top:2px dashed var(--line);padding-top:12px}
-.sheet summary{cursor:pointer;font-weight:800;margin-bottom:10px}
-.sheet label{display:block;margin:0 0 6px}
-.sheet input.num{width:100%;margin:0 0 12px;text-align:left;box-sizing:border-box}
 .sheet [hidden]{display:none}
 .sound{display:inline-flex;align-items:center;gap:9px;background:none;cursor:pointer;margin-left:4px;padding-right:8px;font-family:inherit}
 .sound:hover{background:rgba(255,255,255,.13)}
@@ -216,22 +212,15 @@ button.peg{cursor:pointer}
 <dialog class="sheet" id="nhac" aria-labelledby="nhac-t">
   <h2 id="nhac-t">Nhạc nền</h2>
   <p id="nhac-now" role="status"></p>
-  <details id="nhac-chu" hidden>
-    <summary>Mình là chủ trang, muốn đổi nhạc</summary>
-    <p class="note">Bài bạn tải lên được lưu trên trang và phát cho tất cả mọi người mở hmdz, ở máy nào cũng vậy, cho tới khi bạn đổi bài khác.</p>
-    <label class="note" for="nhac-ma" id="nhac-ma-l">Mã bí mật của chủ trang</label>
-    <input class="num" type="password" id="nhac-ma" maxlength="100" autocomplete="current-password">
-    <div id="nhac-ma2-w" hidden>
-      <label class="note" for="nhac-ma2">Nhập lại mã lần nữa</label>
-      <input class="num" type="password" id="nhac-ma2" maxlength="100" autocomplete="new-password">
-    </div>
+  <div id="nhac-chu" hidden>
+    <p class="note">Bài tải lên được lưu trên trang và phát cho tất cả mọi người mở hmdz, ở máy nào cũng vậy, cho tới khi có người đổi bài khác.</p>
     <div class="actions">
       <button class="btn primary" id="nhac-pick" type="button">Chọn file nhạc và tải lên</button>
       <button class="btn" id="nhac-reset" type="button">Bỏ bài này, dùng lại bản piano</button>
     </div>
     <input type="file" id="nhac-file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.wav,.webm,.flac" hidden>
     <p id="nhac-tt" role="status" aria-live="polite"></p>
-  </details>
+  </div>
   <button class="btn" id="nhac-close" type="button">Xong</button>
 </dialog>
 <footer>
@@ -356,9 +345,9 @@ function musicStart(){
     music.timer=setInterval(musicTick,150);musicTick()}catch(e){music.on=false}
 }
 /* bật nhạc: chờ tải tiếng đàn thật (tối đa 8 giây) rồi mới đánh, để không bị đổi tiếng giữa chừng */
-/* Nhạc chung của trang: chủ trang tải một file nhạc lên kho của trang (hàm /api/nhac, kho Vercel Blob), từ đó máy nào mở hmdz cũng phát bài đó.
+/* Nhạc chung của trang: ai cũng tải được một file nhạc lên kho của trang (hàm /api/nhac, kho Vercel Blob), từ đó máy nào mở hmdz cũng phát bài đó.
    Chưa có bài nào, hoặc trang đang chạy ở nơi không có /api/nhac, thì dùng bản piano có sẵn. */
-const site={el:null,url:'',name:'',bad:false,api:false,has:false,known:false,busy:false};
+const site={el:null,url:'',name:'',bad:false,api:false,known:false,busy:false};
 const NHAC_EXT={mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',ogg:'audio/ogg',oga:'audio/ogg',wav:'audio/wav',webm:'audio/webm',flac:'audio/flac'},NHAC_MAX=30*1024*1024;
 function siteSet(tr){
   const url=tr&&tr.url?String(tr.url):'';
@@ -368,49 +357,39 @@ function siteSet(tr){
   site.el.pause();site.url=url;site.name=url?String(tr.name||'nhạc của trang').slice(0,80):'';site.bad=false;
   if(url)site.el.src=url;else site.el.removeAttribute('src');
 }
-function siteTake(d){site.api=true;site.has=!!d.hasCode;siteSet(d.track);siteShow();return d}
+function siteTake(d){site.api=true;siteSet(d.track);siteShow();return d}
 function siteLoad(fresh){return fetch('api/nhac'+(fresh?'?moi='+Date.now():''),{headers:{accept:'application/json'}}).then(r=>{if(!r.ok||!/json/.test(r.headers.get('content-type')||''))throw new Error('no api');return r.json()}).then(siteTake)}
 function sitePost(body){return fetch('api/nhac',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json().catch(()=>({})).then(d=>{if(!r.ok||d.error)throw new Error(d.error||'Máy chủ của trang đang trục trặc. Bạn thử lại sau ít phút nha.');return d}))}
 function siteShow(){
-  $('#nhac-now').textContent=site.url&&!site.bad?'Đang dùng bài chủ trang tải lên: '+site.name:site.url?'Máy này không phát được bài chủ trang tải lên ('+site.name+'), nên đang dùng bản piano “Nắng qua kẽ lá”.':'Đang dùng bản piano có sẵn của trang: “Nắng qua kẽ lá”.';
+  $('#nhac-now').textContent=site.url&&!site.bad?'Đang dùng bài được tải lên trang: '+site.name:site.url?'Máy này không phát được bài đã tải lên trang ('+site.name+'), nên đang dùng bản piano “Nắng qua kẽ lá”.':'Đang dùng bản piano có sẵn của trang: “Nắng qua kẽ lá”.';
   $('#nhac-chu').hidden=!site.api;$('#nhac-reset').hidden=!site.url;
-  $('#nhac-ma-l').textContent=site.has?'Mã bí mật của chủ trang':'Trang chưa có mã bí mật. Bạn đặt một mã (ít nhất 8 ký tự) và nhớ kỹ nha: sau này phải có mã này mới đổi được nhạc.';
-  $('#nhac-ma2-w').hidden=site.has;$('#nhac-ma').autocomplete=site.has?'current-password':'new-password';
   $('#nhac-pick').disabled=$('#nhac-reset').disabled=site.busy;
 }
 const siteSay=t=>{$('#nhac-tt').textContent=t||''};
-function siteCode(){
-  const c=$('#nhac-ma').value;
-  if(!c){siteSay('Bạn nhập mã bí mật trước đã nha.');$('#nhac-ma').focus();return null}
-  if(!site.has){if(c.length<8){siteSay('Mã bí mật cần ít nhất 8 ký tự.');$('#nhac-ma').focus();return null}
-    if(c!==$('#nhac-ma2').value){siteSay('Hai lần nhập mã chưa giống nhau. Bạn gõ lại giúp mình.');$('#nhac-ma2').focus();return null}}
-  return c;
-}
 function siteLib(){return window.hmdzUpload?Promise.resolve():(site.lib=site.lib||new Promise((ok,no)=>{const s=document.createElement('script');s.src='tai-len.js';s.onload=ok;s.onerror=()=>{site.lib=null;no(new Error('Chưa tải được bộ tải file. Bạn xem lại mạng rồi thử lại nha.'))};document.head.append(s)}))}
 const b64u=s=>{const u=new TextEncoder().encode(s);let b='';u.forEach(x=>b+=String.fromCharCode(x));return btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 function siteBusy(on){site.busy=on;siteShow()}
-async function siteUpload(file,code){
+async function siteUpload(file){
   const m=/^(.*)\.([a-z0-9]+)$/i.exec(file.name||''),ext=m?m[2].toLowerCase():'';
   if(!NHAC_EXT[ext]){siteSay('Trang chỉ nhận file nhạc đuôi '+Object.keys(NHAC_EXT).join(', ')+'.');return}
   if(file.size>NHAC_MAX){siteSay('File này nặng '+(file.size/1048576).toFixed(1)+' MB. Bạn chọn file dưới 30 MB nha.');return}
   if(!file.size){siteSay('File này trống trơn. Bạn chọn file khác nha.');return}
   siteBusy(true);
   try{
-    siteSay('Đang kiểm tra mã…');const k=await sitePost({action:'ma',code});site.has=true;siteShow();
-    siteSay((k.moi?'Đã đặt mã bí mật cho trang. ':'')+'Đang chuẩn bị tải lên…');await siteLib();
+    siteSay('Đang chuẩn bị tải lên…');await siteLib();
     let name=m[1].trim().slice(0,60)||'nhạc của trang';while(b64u(name).length>380)name=name.slice(0,-4);
-    const blob=await window.hmdzUpload('nhac/'+Date.now()+'.'+b64u(name)+'.'+ext,file,{access:'public',handleUploadUrl:new URL('api/nhac',location.href).href,clientPayload:JSON.stringify({code}),contentType:NHAC_EXT[ext],
+    const blob=await window.hmdzUpload('nhac/'+Date.now()+'.'+b64u(name)+'.'+ext,file,{access:'public',handleUploadUrl:new URL('api/nhac',location.href).href,contentType:NHAC_EXT[ext],
       onUploadProgress:e=>siteSay('Đang tải lên… '+Math.round(e.percentage||0)+'%')});
     siteSay('Tải xong, đang đặt làm nhạc nền…');
-    let d;try{d=await sitePost({action:'chot',code,url:blob.url})}catch(e){d=await siteLoad(true)}
-    siteTake(d);$('#nhac-ma').value=$('#nhac-ma2').value='';
+    let d;try{d=await sitePost({action:'chot',url:blob.url})}catch(e){d=await siteLoad(true)}
+    siteTake(d);
     siteSay('Xong rồi! Từ giờ ai mở hmdz cũng nghe bài này. Máy khác đang mở sẵn trang thì tải lại trang là có.');setSound(true);
   }catch(e){siteSay(/client token|Failed to fetch|NetworkError|Load failed/i.test(e&&e.message||'')?'Chưa tải lên được. Bạn xem lại mạng rồi thử lại nha.':(e&&e.message)||'Chưa tải lên được. Bạn thử lại nha.')}
   siteBusy(false);
 }
 async function siteReset(){
-  const code=siteCode();if(!code)return;siteBusy(true);
-  try{siteSay('Đang bỏ bài đã tải…');siteTake(await sitePost({action:'xoa',code}));$('#nhac-ma').value='';siteSay('Đã bỏ. Trang quay về bản piano có sẵn.');if(soundOn)wakeMusic()}
+  siteBusy(true);
+  try{siteSay('Đang bỏ bài đã tải…');siteTake(await sitePost({action:'xoa'}));siteSay('Đã bỏ. Trang quay về bản piano có sẵn.');if(soundOn)wakeMusic()}
   catch(e){siteSay((e&&e.message)||'Chưa bỏ được. Bạn thử lại nha.')}
   siteBusy(false);
 }
@@ -435,8 +414,8 @@ $('#sound').addEventListener('click',()=>{setSound(!soundOn);if(soundOn)sfx.tap(
 site.ready=siteLoad().catch(()=>{site.api=false}).then(()=>{site.known=true;siteShow();if(soundOn&&music.on&&site.url)wakeMusic()});
 $('#nhac-open').addEventListener('click',()=>{siteSay('');siteShow();const d=$('#nhac');if(d.showModal)d.showModal();else d.setAttribute('open','');siteLoad(true).catch(()=>{})});
 $('#nhac-close').addEventListener('click',()=>{const d=$('#nhac');if(d.close)d.close();else d.removeAttribute('open')});
-$('#nhac-pick').addEventListener('click',()=>{if(siteCode())$('#nhac-file').click()});
-$('#nhac-file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';const code=f&&siteCode();if(code)siteUpload(f,code)});
+$('#nhac-pick').addEventListener('click',()=>$('#nhac-file').click());
+$('#nhac-file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)siteUpload(f)});
 $('#nhac-reset').addEventListener('click',siteReset);
 try{indexedDB.deleteDatabase('domdom-nhac')}catch(e){}
 /* trình duyệt chỉ cho phát tiếng sau khi người dùng chạm vào trang, nên nếu lần trước đang bật thì chờ cú chạm đầu tiên */
