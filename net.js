@@ -19,7 +19,7 @@ const str=s=>{const b=enc.encode(s);return cat(u8([b.length>>8,b.length&255]),b)
 function packet(type,body){const len=[];let n=body.length;do{let d=n%128;n=Math.floor(n/128);if(n)d|=128;len.push(d)}while(n);return cat(u8([type]),u8(len),body)}
 let links=[],topicIn=null,topicOut=null,onMsg=()=>{},onUp=()=>{};
 function link(url){
-  const L={url,ws:null,open:false,buf:new Uint8Array(0),timer:0,ping:0,wait:1500,dead:false};
+  const L={url,ws:null,open:false,buf:new Uint8Array(0),timer:0,ping:0,wait:1500,dead:false,tries:0,why:''};
   const sub=()=>{if(L.open&&topicIn)try{L.ws.send(packet(0x82,cat(u8([0,1]),str(topicIn),u8([0]))))}catch(e){}};
   function retry(){if(L.dead)return;clearTimeout(L.timer);L.timer=setTimeout(connect,L.wait);L.wait=Math.min(10000,L.wait*1.6)}
   function parse(ws){
@@ -27,16 +27,16 @@ function link(url){
       const b=L.buf;if(b.length<2)return;let mul=1,len=0,i=1,d;
       do{if(i>=b.length)return;d=b[i++];len+=(d&127)*mul;mul*=128}while((d&128)&&i<5);
       if(b.length<i+len)return;const head=b[0],body=b.subarray(i,i+len);L.buf=b.slice(i+len);
-      if(head>>4===2){if(body[1]!==0){try{ws.close()}catch(e){}return}L.open=true;L.wait=1500;sub();clearInterval(L.ping);L.ping=setInterval(()=>{try{ws.send(u8([0xC0,0]))}catch(e){}},25000);onUp(L)}
+      if(head>>4===2){if(body[1]!==0){L.why='trạm từ chối, mã '+body[1];try{ws.close()}catch(e){}return}L.open=true;L.why='';L.wait=1500;sub();clearInterval(L.ping);L.ping=setInterval(()=>{try{ws.send(u8([0xC0,0]))}catch(e){}},25000);onUp(L)}
       else if(head>>4===3){const tl=(body[0]<<8)|body[1],topic=dec.decode(body.subarray(2,2+tl));let m=null;try{m=JSON.parse(dec.decode(body.subarray(2+tl+((head&6)?2:0))))}catch(e){}if(m&&topic===topicIn)onMsg(m)}
     }
   }
   function connect(){
-    if(L.dead)return;let ws;try{ws=new WebSocket(url,'mqtt')}catch(e){retry();return}
+    if(L.dead)return;L.tries++;let ws;try{ws=new WebSocket(url,'mqtt')}catch(e){L.why='không mở được kết nối';retry();return}
     L.ws=ws;ws.binaryType='arraybuffer';L.buf=new Uint8Array(0);
     ws.onopen=()=>{try{ws.send(packet(0x10,cat(str('MQTT'),u8([4,2,0,60]),str('hmdz_'+rid(12)))))}catch(e){}};
     ws.onmessage=e=>{if(L.ws!==ws||typeof e.data==='string')return;L.buf=cat(L.buf,new Uint8Array(e.data));parse(ws)};
-    ws.onclose=()=>{if(L.ws!==ws)return;L.open=false;clearInterval(L.ping);retry()};
+    ws.onclose=e=>{if(L.ws!==ws)return;L.open=false;L.why='đóng với mã '+e.code;clearInterval(L.ping);retry()};
     ws.onerror=()=>{try{ws.close()}catch(e){}};
   }
   L.sub=sub;
@@ -64,7 +64,7 @@ function host(c){
   return new Promise((res,rej)=>{
     start(c,'host');let done=false;
     try{const s=JSON.parse(sget('domdom-room')||'null');if(s&&s.code===c&&s.docs){docs=s.docs;seen=s.seen||{}}}catch(e){}
-    const timer=setTimeout(()=>{if(done)return;done=true;stop();rej(new Error('timeout'))},15000);
+    const timer=setTimeout(()=>{if(done)return;done=true;stop();rej(new Error('timeout'))},12000);
     onUp=()=>{cast();if(!done){done=true;clearTimeout(timer);save();res()}};
     onMsg=m=>{
       if(m.t==='hi'){cast();return}
@@ -106,5 +106,5 @@ const col=p=>({path:p,doc:id=>doc(p+'/'+id),onSnapshot:(next,err)=>watch(()=>{co
   return[JSON.stringify(ks.map(k=>[k,docs[k]])),()=>({docs:ks.map(snap),size:ks.length,empty:!ks.length,metadata:{fromCache:false}})]},next,err)});
 window.DQ_NET={uid,db:{doc,collection:col,host,join},user:{id:()=>Promise.resolve(uid),can:()=>Promise.resolve(true),profiles:()=>Promise.resolve({})},
   nick:()=>String(lget('domdom-ten')||'').slice(0,24),setNick:v=>lset('domdom-ten',String(v||'').slice(0,24)),
-  warm,links:()=>[links.filter(L=>L.open).length,URLS.length]};
+  warm,links:()=>[links.filter(L=>L.open).length,URLS.length],detail:()=>links.map(L=>({url:L.url,open:L.open,tries:L.tries,why:L.why}))};
 })();

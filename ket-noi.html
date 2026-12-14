@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiểm tra đường truyền hmdz</title>
+<style>body{font:600 17px/1.6 system-ui,sans-serif;background:#e8f2ff;color:#1e2a4a;margin:0;padding:24px;max-width:640px}h1{font-size:26px;margin:0 0 8px}li{margin:6px 0}.ok{color:#0a7a5a}.no{color:#b3261e}a{color:inherit}</style>
+</head>
+<body>
+<h1>Kiểm tra đường truyền</h1>
+<p>Trang này thử nối máy của bạn tới các trạm chuyển tiếp mà hmdz dùng để chơi qua mạng. Chỉ cần một trạm nối được là chơi được.</p>
+<p id="tong" role="status">Đang thử…</p>
+<ul id="ds"></ul>
+<p><a href="./#phong">Về trang rủ bạn</a></p>
+<script src="net.js"></script>
+<script>
+DQ_NET.warm();
+setInterval(function(){
+  var d=DQ_NET.detail(),n=d.filter(function(x){return x.open}).length,ul=document.getElementById('ds');
+  document.getElementById('tong').textContent=n?'Nối được '+n+'/'+d.length+' trạm. Máy này chơi qua mạng được.':'Chưa nối được trạm nào.';
+  ul.textContent='';
+  d.forEach(function(x){var li=document.createElement('li');li.className=x.open?'ok':'no';li.textContent=x.url.replace(/^wss?:\/\//,'')+': '+(x.open?'đã nối':'chưa nối'+(x.why?' ('+x.why+', đã thử '+x.tries+' lần)':''));ul.appendChild(li)});
+},1000);
+</script>
+</body>
+</html>

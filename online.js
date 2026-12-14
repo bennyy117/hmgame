@@ -124,11 +124,11 @@ window.onlineView=function(app,rawCode){
     try{
       let c,ref;
       for(let k=0;k<6;k++){c=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[rnd(24)]).join('');ref=O.db.doc('rooms/'+c);
-        if(O.db.host){try{await O.db.host(c);break}catch(e){if(k===5)throw e}}else{const s=await ref.get();if(!s.exists)break}}
+        if(O.db.host){await O.db.host(c);break}else{const s=await ref.get();if(!s.exists)break}}
       await ref.set({game,host:O.uid,order:[],status:'lobby',round:0,state:{},t:Date.now()});
       await ref.collection('seats').doc(O.uid).set(seat());
       if(!dead)go('phong-'+c.toLowerCase());
-    }catch(e){if(!dead)fail(e)}
+    }catch(e){if(!dead){if(O.alone)status.textContent='Chưa mở được phòng vì máy này chưa nối được tới trạm chuyển tiếp nào. Bạn kiểm tra mạng rồi thử lại, hoặc mở trang ket-noi.html để xem chi tiết.';else fail(e)}}
   }
   function open(){
     if(O.db.join&&!open.ready){status.textContent='Đang gõ cửa nhà chủ phòng…';
